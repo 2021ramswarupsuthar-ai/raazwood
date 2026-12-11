@@ -10,6 +10,8 @@ const HELP = [
   ['/track-order', 'Track an order'],
   ['/faq', 'FAQ'],
   ['/care-guide', 'Care guide'],
+  ['/customer-stories', 'Customer stories'],
+  ['/catalogue', 'Catalogue (print / PDF)'],
   ['/contact', 'Contact us'],
 ] as const;
 

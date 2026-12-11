@@ -180,7 +180,7 @@ export const leadSchema = z.object({
 
 export const claimSchema = z.object({
   publicId: z.string().min(8).max(40),
-  type: z.enum(['DAMAGE', 'RETURN', 'WARRANTY']),
+  type: z.enum(['DAMAGE', 'RETURN', 'WARRANTY', 'CANCELLATION']),
   description: z.string().trim().min(10, 'Describe the problem in a few words (at least 10 characters)').max(2000),
   videoUrl: z.string().trim().max(500).default(''),
 });

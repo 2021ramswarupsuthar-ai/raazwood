@@ -70,6 +70,41 @@ export async function notifyOwner(subject: string, text: string): Promise<void> 
 }
 
 /**
+ * One gentle reminder for an order that was started but not paid, while its stock is still held. Sent once per
+ * order (reminderSentAt is set first). Orders that already sent a UTR, or have expired, are left alone. Never throws.
+ */
+export async function sendPaymentReminders(now = new Date(), afterMinutes = 20): Promise<number> {
+  try {
+    const due = await prisma.order.findMany({
+      where: { status: 'PENDING_PAYMENT', reminderSentAt: null, utrSubmittedAt: null, createdAt: { lte: new Date(now.getTime() - afterMinutes * 60_000) }, expiresAt: { gt: now } },
+      orderBy: { createdAt: 'asc' },
+      take: 50,
+    });
+    let sent = 0;
+    for (const o of due) {
+      const claimed = await prisma.order.updateMany({ where: { id: o.id, reminderSentAt: null, status: 'PENDING_PAYMENT' }, data: { reminderSentAt: now } });
+      if (claimed.count !== 1) continue;
+      const ref = o.publicId.slice(0, 10);
+      const link = abs(`/order/${o.publicId}`);
+      const until = o.expiresAt.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+      const text = `Your Raazwood order ${ref} is waiting for payment. We are holding your items until ${until}.`;
+      const first = o.customerName.split(' ')[0];
+      const jobs: Promise<unknown>[] = [
+        sendFlowSms(o.phone, { name: first, order: ref, status: 'Payment pending' }, `${text} Pay: ${link}`),
+        sendWhatsAppTemplate(o.phone, [first, ref, 'Payment pending', link], `${text}\n${link}`),
+      ];
+      if (o.email) jobs.push(sendEmail(o.email, `${STORE.name}: finish paying for order ${ref}`, `<div style="font-family:Arial,sans-serif;max-width:520px;color:#2B2118"><h2 style="color:#7A5F3E">Your order is waiting</h2><p>Hello ${esc(o.customerName)},</p><p>${esc(text)}</p><p><a href="${link}" style="color:#7A5F3E">Complete payment</a></p><p style="font-size:12px;color:#777">This is the only reminder we send for this order.</p></div>`, `${text}\n\nComplete payment: ${link}`));
+      await Promise.allSettled(jobs);
+      sent += 1;
+    }
+    return sent;
+  } catch (e) {
+    console.error('sendPaymentReminders failed', e);
+    return 0;
+  }
+}
+
+/**
  * Tell everyone waiting for a product that it can be bought again. Each alert is sent once (notifiedAt is set
  * first, so two quick stock edits cannot send twice). Never throws.
  */

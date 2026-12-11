@@ -1,9 +1,9 @@
 // Claims (return / damage / warranty) and store-policy settings. Pure, so the rules are unit-tested.
 
-export type TicketType = 'DAMAGE' | 'RETURN' | 'WARRANTY';
+export type TicketType = 'DAMAGE' | 'RETURN' | 'WARRANTY' | 'CANCELLATION';
 export type TicketStatus = 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'PICKUP_SCHEDULED' | 'REFUNDED' | 'REPLACED' | 'REPAIRED';
 
-export const TICKET_TYPE_LABEL: Record<TicketType, string> = { DAMAGE: 'Arrived damaged', RETURN: 'Return request', WARRANTY: 'Warranty claim' };
+export const TICKET_TYPE_LABEL: Record<TicketType, string> = { DAMAGE: 'Arrived damaged', RETURN: 'Return request', WARRANTY: 'Warranty claim', CANCELLATION: 'Cancel my order' };
 export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {
   REQUESTED: 'Requested', APPROVED: 'Approved', REJECTED: 'Not approved', PICKUP_SCHEDULED: 'Pickup scheduled',
   REFUNDED: 'Refunded', REPLACED: 'Replaced', REPAIRED: 'Repaired',
@@ -87,6 +87,12 @@ export const warrantyDuration = (months: number): string =>
 export type ClaimOrder = { status: string; deliveredAt: Date | null };
 
 export function claimEligibility(order: ClaimOrder, type: TicketType, info: Pick<StoreInfo, 'warrantyMonths' | 'returnWindowDays'>, now = new Date()): { ok: true } | { ok: false; reason: string } {
+  if (type === 'CANCELLATION') {
+    // before it ships: paid or being made. Unpaid orders simply expire; shipped orders go through a return instead.
+    if (order.status === 'PAID' || order.status === 'PROCESSING') return { ok: true };
+    if (order.status === 'SHIPPED') return { ok: false, reason: 'This order has already shipped, so it cannot be cancelled. Once it arrives you can ask for a return.' };
+    return { ok: false, reason: 'Only a paid order that has not shipped yet can be cancelled.' };
+  }
   if (order.status !== 'DELIVERED') return { ok: false, reason: 'A claim can be raised once the order is marked delivered.' };
   const delivered = order.deliveredAt;
   if (!delivered) return { ok: true }; // older orders without a delivery date: the team decides

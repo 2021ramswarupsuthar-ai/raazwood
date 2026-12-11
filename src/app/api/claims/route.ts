@@ -44,7 +44,7 @@ export async function POST(req: Request) {
 
   try {
     const files = form.getAll('photos').filter((f): f is File => f instanceof File && f.size > 0);
-    if (files.length === 0 && d.type !== 'RETURN') return jsonError('Please add at least one photo of the problem.');
+    if (files.length === 0 && d.type !== 'RETURN' && d.type !== 'CANCELLATION') return jsonError('Please add at least one photo of the problem.');
     const photos = await processAttachments(files);
     const ref = `CL-${randomBytes(4).toString('hex').toUpperCase()}`;
     await prisma.supportTicket.create({
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
         events: { create: { status: 'REQUESTED', actor: 'customer' } },
       },
     });
-    await notifyOwner(`New claim ${ref}`, `${TICKET_TYPE_LABEL[d.type]} on order ${order.publicId.slice(0, 10)}. Open Admin > Claims.`);
+    await notifyOwner(`New claim ${ref}`, `${TICKET_TYPE_LABEL[d.type]} on order ${order.publicId.slice(0, 10)}. Open Admin > Claims.${d.type === 'CANCELLATION' ? ' Stop dispatch for this order before replying.' : ''}`);
     return NextResponse.json({ ok: true, ref });
   } catch (e) {
     if (e instanceof ImageError) return jsonError(e.message);

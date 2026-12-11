@@ -1,11 +1,13 @@
 import Link from 'next/link';
-import { requireCustomer } from '@/server/customer-auth';
+import { getCustomer } from '@/server/customer-auth';
+import GuestWishlist from '@/components/GuestWishlist';
 import { getWishlistCards } from '@/server/catalog';
 import ProductCard from '@/components/ProductCard';
 import { removeFromWishlistAction } from '../actions';
 
 export default async function Wishlist() {
-  const c = await requireCustomer('/account/wishlist');
+  const c = await getCustomer();
+  if (!c) return <GuestWishlist />; // hearts saved in this browser; merged into the account after login
   const items = await getWishlistCards(c.id);
   return (
     <div>

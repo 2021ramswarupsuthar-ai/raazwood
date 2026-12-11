@@ -85,6 +85,7 @@ export default async function OrderPage({ params }: { params: Promise<{ publicId
 
       <div className="mt-6 flex flex-wrap gap-3">
         {status === 'DELIVERED' && <Link href={`/order/${o.publicId}/claim`} className="btn btn-ghost">Report a problem</Link>}
+        {(status === 'PAID' || status === 'PROCESSING') && !claims.some((c) => c.type === 'CANCELLATION' && ['REQUESTED', 'APPROVED'].includes(c.status)) && <Link href={`/order/${o.publicId}/claim?type=CANCELLATION`} className="btn btn-ghost">Cancel this order</Link>}
         {paid && o.invoiceNo && <Link href={`/invoice/${o.publicId}`} className="btn btn-primary">View tax invoice</Link>}
         <a href={wa} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">Message us on WhatsApp</a>
         <Link href="/shop" className="btn btn-ghost">Continue shopping</Link>

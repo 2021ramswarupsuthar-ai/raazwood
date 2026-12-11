@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getCustomer } from '@/server/customer-auth';
 import { logoutAction } from './actions';
+import WishlistSync from '@/components/WishlistSync';
 
 export const metadata: Metadata = { title: 'My account', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
   if (!c) return <>{children}</>; // the login page lives under /account too
   return (
     <div className="container-x py-10">
+      <WishlistSync />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">My account</p>

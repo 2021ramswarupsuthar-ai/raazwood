@@ -1,26 +1,23 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useCart } from './cart';
+import { loadWishlist, toggleWishlist } from '@/lib/wishlist-client';
 
-// one request for the whole page, however many cards it has
-let savedIds: Promise<string[]> | null = null;
-const loadSaved = () => (savedIds ??= fetch('/api/wishlist').then((r) => r.json()).then((d: { productIds?: string[] }) => d.productIds ?? []).catch(() => []));
-
+// one request for the whole page, however many cards it has (see lib/wishlist-client: guests are kept in the browser)
 export function WishlistHeart({ productId, name }: { productId: string; name: string }) {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let alive = true;
-    loadSaved().then((ids) => { if (alive) setSaved(ids.includes(productId)); });
+    loadWishlist().then((ids) => { if (alive) setSaved(ids.includes(productId)); });
     return () => { alive = false; };
   }, [productId]);
 
   async function toggle() {
     setBusy(true);
     try {
-      const r = await fetch('/api/wishlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productId }) });
-      if (r.status === 401) { window.location.assign(`/account/login?next=${encodeURIComponent(window.location.pathname)}`); return; }
-      if (r.ok) { setSaved((await r.json()).saved); savedIds = null; }
+      const now = await toggleWishlist(productId);
+      if (now !== null) setSaved(now);
     } finally {
       setBusy(false);
     }

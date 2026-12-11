@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { loadWishlist, toggleWishlist } from '@/lib/wishlist-client';
 
 /** Heart toggle. The product page is cached for everyone, so the saved state is loaded in the browser. */
 export default function WishlistButton({ productId }: { productId: string }) {
@@ -9,7 +10,7 @@ export default function WishlistButton({ productId }: { productId: string }) {
 
   useEffect(() => {
     let alive = true;
-    fetch('/api/wishlist').then((r) => r.json()).then((d: { productIds: string[] }) => { if (alive) setSaved(d.productIds.includes(productId)); }).catch(() => undefined);
+    loadWishlist().then((ids) => { if (alive) setSaved(ids.includes(productId)); });
     return () => { alive = false; };
   }, [productId]);
 
@@ -17,10 +18,8 @@ export default function WishlistButton({ productId }: { productId: string }) {
     setBusy(true);
     setMsg('');
     try {
-      const r = await fetch('/api/wishlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productId }) });
-      if (r.status === 401) { window.location.assign(`/account/login?next=${encodeURIComponent(window.location.pathname)}`); return; }
-      const d = await r.json();
-      if (r.ok) { setSaved(d.saved); setMsg(d.saved ? 'Saved to your wishlist' : 'Removed from your wishlist'); }
+      const now = await toggleWishlist(productId);
+      if (now !== null) { setSaved(now); setMsg(now ? 'Saved to your wishlist' : 'Removed from your wishlist'); }
     } finally {
       setBusy(false);
     }

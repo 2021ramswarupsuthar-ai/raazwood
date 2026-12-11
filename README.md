@@ -100,6 +100,18 @@ Brand assets in `public/brand` were cut from the supplied PNG logos. A true vect
 
 ---
 
+## Sprint 7, batch 2 as built (trust and engagement)
+
+- **Review photos:** up to 3 photos per review, with a consent tick ("show these photos with my first name and city"). Stored in `Attachment.reviewId`; served publicly by `/review-photo/[id]` **only** when the review is approved and consent was given. Claim and enquiry photos stay admin-only. Admin > Reviews shows the photos before you approve.
+- **Customer stories** (`/customer-stories`): approved reviews that have permitted photos. Nothing is edited by us.
+- **Cancel an order:** a paid order that has not shipped shows "Cancel this order". It creates a claim of the new type `CANCELLATION` (no photos needed). Admin > Claims approves or rejects it; **cancelling the order itself and the refund are still done by the admin** (Order page), as before. The owner is told to stop dispatch.
+- **Guest wishlist:** hearts work without login and are kept in the browser (`localStorage`); after OTP login they are merged into the account (`POST /api/wishlist/merge`). `/account/wishlist` shows the guest list with a login prompt.
+- **Payment reminder:** one reminder (SMS / WhatsApp / email, whatever is configured) for an unpaid order that is at least 20 minutes old and still holds its stock. Not sent after a UTR is submitted or after expiry. `GET /api/cron/payment-reminders` with `CRON_SECRET`; `vercel.json` runs it daily, so for Razorpay orders (30 min hold) call it more often from an external scheduler. Column `Order.reminderSentAt`.
+- **Catalogue** (`/catalogue`): every product on one printable page; "Print / save as PDF" makes the PDF in the browser, so it is always current. No PDF library was added. `noindex`.
+- **Database:** migration `sprint7_batch2` adds `TicketType.CANCELLATION`, `Attachment.reviewId`, `Review.photoConsentAt`, `Order.reminderSentAt`.
+
+---
+
 ## 1. Project Goals
 
 1. A fast, mobile-first online store where customers can browse, search, add to cart and pay via **UPI**.

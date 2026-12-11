@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireAdmin } from '@/server/admin-auth';
 import { prisma } from '@/server/db';
 import Stars from '@/components/Stars';
+import AttachmentGrid from '@/components/AttachmentGrid';
 import { moderateReviewAction } from '../manage-actions';
 
 const TABS = ['PENDING', 'APPROVED', 'REJECTED'] as const;
@@ -11,7 +12,7 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
   const { status } = await searchParams;
   const tab = (TABS as readonly string[]).includes(status ?? '') ? (status as (typeof TABS)[number]) : 'PENDING';
   const [reviews, counts] = await Promise.all([
-    prisma.review.findMany({ where: { status: tab }, orderBy: { createdAt: 'desc' }, take: 100, include: { product: { select: { name: true, slug: true } }, customer: { select: { id: true, phone: true } } } }),
+    prisma.review.findMany({ where: { status: tab }, orderBy: { createdAt: 'desc' }, take: 100, include: { product: { select: { name: true, slug: true } }, customer: { select: { id: true, phone: true } }, photos: { select: { id: true }, orderBy: { createdAt: 'asc' } } } }),
     prisma.review.groupBy({ by: ['status'], _count: true }),
   ]);
   const count = (s: string) => counts.find((c) => c.status === s)?._count ?? 0;
@@ -30,6 +31,12 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
               </div>
               <p className="mt-2 font-semibold">{r.title}</p>
               <p className="mt-1 whitespace-pre-line text-ink/80">{r.body}</p>
+              {r.photos.length > 0 && (
+                <>
+                  <AttachmentGrid ids={r.photos.map((p) => p.id)} />
+                  <p className="mt-1 text-xs text-ink/70">{r.photoConsentAt ? 'Customer allowed these photos to be shown on the site once you approve.' : 'No permission to show these photos.'}</p>
+                </>
+              )}
               <p className="mt-2 text-xs text-ink/70">{r.authorName}{r.city ? `, ${r.city}` : ''} · <Link href={`/admin/customers/${r.customer.id}`} className="underline">{r.customer.phone}</Link> · {r.createdAt.toLocaleString('en-IN')}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {r.status !== 'APPROVED' && <form action={moderateReviewAction.bind(null, r.id, 'APPROVED')}><button className="btn btn-primary !px-4 !py-1.5">Approve</button></form>}

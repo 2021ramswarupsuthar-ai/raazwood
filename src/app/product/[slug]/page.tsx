@@ -10,7 +10,7 @@ import ReviewForm from '@/components/ReviewForm';
 import Stars from '@/components/Stars';
 import InfoAccordion from '@/components/InfoAccordion';
 import RecentlyViewed from '@/components/RecentlyViewed';
-import { getApprovedReviews, getCrossSell, getProductBySlug, getPublicCoupons, getRelated, productImage } from '@/server/catalog';
+import { getApprovedReviews, getCrossSell, getProductBySlug, getPublicCoupons, getRelated, productImage, publicPhotoIds } from '@/server/catalog';
 import { readFaqs } from '@/lib/faq';
 import { getStoreInfo, policyLines } from '@/server/store-info';
 import { abs, breadcrumbJsonLd, faqJsonLd, productJsonLd } from '@/lib/seo';
@@ -175,6 +175,18 @@ export default async function ProductPage({ params }: { params: P }) {
                 <div className="flex items-center justify-between gap-3"><Stars value={r.rating} />{r.verified && <span className="chip bg-green-50 text-green-800">Verified purchase</span>}</div>
                 <p className="mt-2 font-semibold">{r.title}</p>
                 <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-ink/80">{r.body}</p>
+                {publicPhotoIds(r).length > 0 && (
+                  <ul className="mt-3 flex flex-wrap gap-2">
+                    {publicPhotoIds(r).map((pid, n) => (
+                      <li key={pid}>
+                        <a href={`/review-photo/${pid}`} target="_blank" rel="noopener noreferrer">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- customer photo, already resized by the server */}
+                          <img src={`/review-photo/${pid}`} alt={`Photo ${n + 1} from ${r.authorName}'s review`} loading="lazy" className="h-20 w-20 rounded-lg object-cover ring-1 ring-line" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <p className="mt-3 text-xs text-ink/70">{r.authorName}{r.city ? `, ${r.city}` : ''} · {r.createdAt.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</p>
               </li>
             ))}

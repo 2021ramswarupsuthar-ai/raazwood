@@ -252,6 +252,13 @@ export async function getCardsBySlugs(slugs: string[]) {
   return slugs.flatMap((s) => cards.find((c) => c.slug === s) ?? []);
 }
 
+/** Cards for a list of product ids (a guest's wishlist), keeping the order given. */
+export async function getCardsByIds(ids: string[]) {
+  if (ids.length === 0) return [];
+  const cards = await toCards(await load({ id: { in: ids } }));
+  return ids.flatMap((id) => cards.find((c) => c.id === id) ?? []);
+}
+
 export async function getWishlistCards(customerId: string) {
   const rows = await load({ wishlistedBy: { some: { customerId } } });
   return toCards(rows);
@@ -261,12 +268,26 @@ export async function getApprovedReviews(productId: string) {
   const reviews = await prisma.review.findMany({
     where: { productId, status: 'APPROVED' },
     orderBy: { createdAt: 'desc' },
-    select: { id: true, rating: true, title: true, body: true, authorName: true, city: true, verified: true, createdAt: true },
+    select: { id: true, rating: true, title: true, body: true, authorName: true, city: true, verified: true, createdAt: true, photoConsentAt: true, photos: { select: { id: true }, orderBy: { createdAt: 'asc' } } },
     take: 50,
   });
   const count = reviews.length;
   const average = count ? Math.round((reviews.reduce((s, r) => s + r.rating, 0) / count) * 10) / 10 : 0;
   return { reviews, count, average };
+}
+
+/** Photo ids of a review that may be shown publicly (the customer allowed it). */
+export const publicPhotoIds = (r: { photoConsentAt: Date | null; photos: { id: string }[] }) => (r.photoConsentAt ? r.photos.map((p) => p.id) : []);
+
+/** Customer stories: approved reviews that come with photos the customer allowed us to show. Newest first. */
+export async function getCustomerStories(take = 24) {
+  const rows = await prisma.review.findMany({
+    where: { status: 'APPROVED', photoConsentAt: { not: null }, photos: { some: {} }, product: VISIBLE },
+    orderBy: [{ verified: 'desc' }, { createdAt: 'desc' }],
+    take,
+    select: { id: true, rating: true, title: true, body: true, authorName: true, city: true, verified: true, createdAt: true, photos: { select: { id: true }, orderBy: { createdAt: 'asc' } }, product: { select: { name: true, slug: true } } },
+  });
+  return rows;
 }
 
 /** Latest approved reviews across the store, for the homepage. Only real, moderated reviews. */

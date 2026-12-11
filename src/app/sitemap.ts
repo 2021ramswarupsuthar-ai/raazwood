@@ -7,7 +7,7 @@ export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
-  const fixed = ['/', '/shop', '/faq', '/blog', '/about', '/contact', '/shipping-policy', '/returns-policy', '/privacy-policy', '/terms'].map((p) => ({ url: abs(p), lastModified: now, changeFrequency: 'weekly' as const, priority: p === '/' ? 1 : 0.6 }));
+  const fixed = ['/', '/shop', '/faq', '/blog', '/customer-stories', '/about', '/contact', '/shipping-policy', '/returns-policy', '/privacy-policy', '/terms'].map((p) => ({ url: abs(p), lastModified: now, changeFrequency: 'weekly' as const, priority: p === '/' ? 1 : 0.6 }));
   const cities = CITIES.map((c) => ({ url: abs(`/furniture-in/${c.slug}`), lastModified: now, changeFrequency: 'monthly' as const, priority: 0.7 }));
   try {
     const [cats, prods, posts] = await Promise.all([

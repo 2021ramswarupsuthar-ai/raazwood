@@ -10,15 +10,19 @@ import { claimEligibility, type TicketType } from '@/lib/support';
 export const metadata: Metadata = { title: 'Report a problem', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
-export default async function ClaimPage({ params }: { params: Promise<{ publicId: string }> }) {
+export default async function ClaimPage({ params, searchParams }: { params: Promise<{ publicId: string }>; searchParams: Promise<{ type?: string }> }) {
   const { publicId } = await params;
+  const { type: wanted } = await searchParams;
   const order = await prisma.order.findUnique({ where: { publicId }, select: { publicId: true, phone: true, customerId: true, status: true, deliveredAt: true } });
   if (!order) notFound();
   const customer = await getCustomer();
   const owns = customer && (order.customerId === customer.id || order.phone === customer.phone);
   const info = await getStoreInfo();
-  const types = (['DAMAGE', 'RETURN', 'WARRANTY'] as TicketType[]).filter((t) => claimEligibility(order, t, info).ok);
-  const why = claimEligibility(order, 'WARRANTY', info);
+  const all: TicketType[] = ['DAMAGE', 'RETURN', 'WARRANTY', 'CANCELLATION'];
+  const types = all.filter((t) => claimEligibility(order, t, info).ok);
+  const initial = types.find((t) => t === wanted);
+  // the explanation shown when nothing is possible: for the kind the visitor asked for, else the usual one
+  const why = claimEligibility(order, wanted === 'CANCELLATION' ? 'CANCELLATION' : 'WARRANTY', info);
   return (
     <div className="container-x max-w-2xl py-12">
       <Link href={`/order/${order.publicId}`} className="link text-sm">← Back to the order</Link>
@@ -32,7 +36,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ publicId
       ) : types.length === 0 ? (
         <p className="card mt-6 p-6">{why.ok ? 'This order is not eligible for a claim now.' : why.reason} Please message us if you need help.</p>
       ) : (
-        <div className="mt-6"><ClaimForm publicId={order.publicId} types={types} /></div>
+        <div className="mt-6"><ClaimForm publicId={order.publicId} types={types} initialType={initial} cancellationRule={info.cancellationRule} /></div>
       )}
     </div>
   );
