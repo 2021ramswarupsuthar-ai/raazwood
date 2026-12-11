@@ -69,6 +69,37 @@ export async function notifyOwner(subject: string, text: string): Promise<void> 
   }
 }
 
+/**
+ * Tell everyone waiting for a product that it can be bought again. Each alert is sent once (notifiedAt is set
+ * first, so two quick stock edits cannot send twice). Never throws.
+ */
+export async function notifyBackInStock(productId: string): Promise<void> {
+  try {
+    const p = await prisma.product.findFirst({
+      where: { id: productId, isActive: true, deletedAt: null, variants: { some: { stock: { gt: 0 } } } },
+      select: { name: true, slug: true },
+    });
+    if (!p) return;
+    const waiting = await prisma.stockAlert.findMany({ where: { productId, notifiedAt: null } });
+    if (waiting.length === 0) return;
+    const claimed = await prisma.stockAlert.updateMany({ where: { id: { in: waiting.map((w) => w.id) }, notifiedAt: null }, data: { notifiedAt: new Date() } });
+    if (claimed.count === 0) return;
+    const link = abs(`/product/${p.slug}`);
+    const text = `${p.name} is back in stock at ${STORE.name}. Stock is limited.`;
+    const jobs: Promise<unknown>[] = [];
+    for (const w of waiting) {
+      if (w.email) jobs.push(sendEmail(w.email, `${p.name} is back in stock`, `<div style="font-family:Arial,sans-serif;max-width:520px;color:#2B2118"><h2 style="color:#7A5F3E">Back in stock</h2><p>${esc(text)}</p><p><a href="${link}" style="color:#7A5F3E">View ${esc(p.name)}</a></p><p style="font-size:12px;color:#777">You asked us to tell you once. This is the only message about it.</p></div>`, `${text}\n${link}`));
+      if (w.phone) {
+        jobs.push(sendFlowSms(w.phone, { name: 'there', order: p.name.slice(0, 30), status: 'Back in stock' }, `${text} ${link}`));
+        jobs.push(sendWhatsAppTemplate(w.phone, ['there', p.name.slice(0, 30), 'Back in stock', link], `${text}\n${link}`));
+      }
+    }
+    await Promise.allSettled(jobs);
+  } catch (e) {
+    console.error('notifyBackInStock failed', e);
+  }
+}
+
 /** Claim status updates to the customer. Never throws. */
 export async function notifyClaim(ticketId: string): Promise<void> {
   try {

@@ -4,6 +4,7 @@ import { requireAdmin } from '@/server/admin-auth';
 import { prisma } from '@/server/db';
 import ProductForm from '@/components/ProductForm';
 import ProductImages from '@/components/ProductImages';
+import { faqsToText, readFaqs } from '@/lib/faq';
 import { archiveProductAction, saveVariantAction, updateProductAction } from '../../actions';
 
 type V = { id?: string; sku?: string; label?: string; packQty?: number; mrpPaise?: number; pricePaise?: number; stock?: number; shippingPaise?: number; size?: string; finish?: string; finishColor?: string; storage?: string; weightKg?: number | null; imageUrl?: string | null };
@@ -30,7 +31,12 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
   await requireAdmin();
   const { id } = await params;
   const { error, saved } = await searchParams;
-  const [p, categories] = await Promise.all([prisma.product.findUnique({ where: { id }, include: { variants: { orderBy: { pricePaise: 'asc' } }, marketplaces: true } }), prisma.category.findMany({ orderBy: { sortOrder: 'asc' } })]);
+  const [p, categories, others, waiting] = await Promise.all([
+    prisma.product.findUnique({ where: { id }, include: { variants: { orderBy: { pricePaise: 'asc' } }, marketplaces: true } }),
+    prisma.category.findMany({ orderBy: { sortOrder: 'asc' } }),
+    prisma.product.findMany({ where: { deletedAt: null, NOT: { id } }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    prisma.stockAlert.count({ where: { productId: id, notifiedAt: null } }),
+  ]);
   if (!p) notFound();
   const ids = p.images.flatMap((u) => /^\/media\/([a-z0-9]+)$/.exec(u)?.[1] ?? []);
   const meta = await prisma.siteImage.findMany({ where: { id: { in: ids } }, select: { id: true, alt: true, imageType: true } });
@@ -40,7 +46,8 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
       <h1 className="mt-2 font-display text-4xl font-semibold">{p.name}</h1>
       {saved && <p className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-800" role="status">Saved.</p>}
       {error && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</p>}
-      <div className="mt-6"><ProductForm action={updateProductAction.bind(null, p.id)} categories={categories} p={p} submit="Save product" marketplaces={p.marketplaces} /></div>
+      {waiting > 0 && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">{waiting} {waiting === 1 ? 'person is' : 'people are'} waiting for this product to come back in stock. They are messaged once when you add stock to a sold-out size. <Link href="/admin/alerts" className="underline">See all waiting lists</Link></p>}
+      <div className="mt-6"><ProductForm action={updateProductAction.bind(null, p.id)} categories={categories} p={p} submit="Save product" marketplaces={p.marketplaces} faqText={faqsToText(readFaqs(p.faqs))} others={others} crossSell={p.crossSellIds} /></div>
       <ProductImages productId={p.id} images={p.images} meta={meta} />
       <h2 className="mt-12 font-display text-3xl font-semibold">Sizes / packs</h2>
       <p className="text-sm text-ink/70">Each variant has its own price, stock and delivery charge. Use a pack quantity of 2 for “Set of 2” listings.</p>

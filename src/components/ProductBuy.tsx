@@ -2,13 +2,14 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart } from './cart';
+import NotifyMe from './NotifyMe';
 import { formatINR, discountPercent } from '@/lib/money';
 import { OPTION_LABEL, bestCouponPrice, optionAxes, pickVariant, type PublicCoupon } from '@/lib/product';
 
 export type BuyVariant = { id: string; sku: string; label: string; packQty: number; pricePaise: number; mrpPaise: number; stock: number; size: string; finish: string; finishColor: string; storage: string; imageUrl: string | null };
-export type BuyProduct = { slug: string; name: string; image: string | null; lead: string };
+export type BuyProduct = { id: string; slug: string; name: string; image: string | null; lead: string };
 
-export default function ProductBuy({ product, variants, coupons = [], onSelect }: { product: BuyProduct; variants: BuyVariant[]; coupons?: PublicCoupon[]; onSelect?: (v: BuyVariant) => void }) {
+export default function ProductBuy({ product, variants, coupons = [], onSelect, compact = false }: { product: BuyProduct; variants: BuyVariant[]; coupons?: PublicCoupon[]; onSelect?: (v: BuyVariant) => void; compact?: boolean }) {
   const first = variants.find((v) => v.stock > 0) ?? variants[0];
   const [vid, setVid] = useState(first?.id);
   const [qty, setQty] = useState(1);
@@ -86,9 +87,10 @@ export default function ProductBuy({ product, variants, coupons = [], onSelect }
         {out ? <span className="font-semibold text-red-700">Out of stock</span> : v.stock <= 3 ? <span className="font-semibold text-amber-800">Only {v.stock} left</span> : <span className="text-green-800">In stock</span>}
         <span className="text-ink/65"> · {product.lead} · SKU {v.sku}</span>
       </p>
+      {out && <NotifyMe productId={product.id} name={product.name} />}
 
       {/* Mobile bar: price and buy buttons stay in reach. Right padding keeps the chat button free. */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 py-2.5 pl-4 pr-20 backdrop-blur lg:hidden" role="region" aria-label="Quick buy">
+      {!compact && <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 py-2.5 pl-4 pr-20 backdrop-blur lg:hidden" role="region" aria-label="Quick buy">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1 leading-tight">
             <p className="font-semibold">{formatINR(v.pricePaise)}</p>
@@ -97,7 +99,7 @@ export default function ProductBuy({ product, variants, coupons = [], onSelect }
           <button type="button" className="btn btn-ghost !px-4" disabled={out} onClick={addNow}>{added ? '✓' : 'Add'}</button>
           <button type="button" className="btn btn-primary !px-4" disabled={out} onClick={buyNow}>Buy now</button>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

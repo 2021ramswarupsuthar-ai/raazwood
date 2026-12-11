@@ -2,7 +2,7 @@ import { PLATFORMS } from '@/lib/marketplaces';
 
 type P = { name?: string; slug?: string; categoryId?: string; shortDesc?: string; description?: string; material?: string; finish?: string; dimensions?: string; hsn?: string; gstRate?: number; seoTitle?: string | null; seoDesc?: string | null; isActive?: boolean; isFeatured?: boolean; images?: string[]; features?: string[]; isBestseller?: boolean; fulfilmentType?: string; productionDaysMin?: number; productionDaysMax?: number; lengthCm?: number | null; widthCm?: number | null; heightCm?: number | null; mattressSize?: string; secondaryMaterial?: string; wood?: string; room?: string; seats?: number | null; storageType?: string; collection?: string; countryOfOrigin?: string };
 
-export default function ProductForm({ action, categories, p = {}, submit, marketplaces = [] }: { action: (fd: FormData) => void | Promise<void>; categories: { id: string; name: string }[]; p?: P; submit: string; marketplaces?: { platform: string; url: string }[] }) {
+export default function ProductForm({ action, categories, p = {}, submit, marketplaces = [], faqText = '', others = [], crossSell = [] }: { action: (fd: FormData) => void | Promise<void>; categories: { id: string; name: string }[]; p?: P; submit: string; marketplaces?: { platform: string; url: string }[]; faqText?: string; others?: { id: string; name: string }[]; crossSell?: string[] }) {
   const t = (name: string, label: string, val: string | number | undefined, extra: { required?: boolean; hint?: string; max?: number } = {}) => (
     <div><label className="label" htmlFor={name}>{label}</label><input id={name} name={name} defaultValue={val} required={extra.required} maxLength={extra.max} className="field" />{extra.hint && <p className="mt-1 text-xs text-ink/65">{extra.hint}</p>}</div>
   );
@@ -52,6 +52,23 @@ export default function ProductForm({ action, categories, p = {}, submit, market
         {t('seoTitle', 'SEO title (optional, max 70)', p.seoTitle ?? '', { max: 70 })}
         {t('seoDesc', 'SEO description (optional, max 170)', p.seoDesc ?? '', { max: 170 })}
       </div>
+      <fieldset className="rounded-xl border border-line p-4">
+        <legend className="px-1 text-sm font-semibold">Questions and matching products</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="faqs">Product FAQ (shown on the product page)</label>
+            <textarea id="faqs" name="faqs" rows={8} defaultValue={faqText} maxLength={8000} className="field font-mono text-sm" placeholder={'Q: Does the bed come assembled?\nA: Yes, it arrives ready to use. Only the legs need to be fitted.\n\nQ: Is the mattress included?\nA: No, mattress is sold separately.'} />
+            <p className="mt-1 text-xs text-ink/65">Start each question with “Q:” and the answer on the next line. Up to 12. Real answers only, they also appear in Google results.</p>
+          </div>
+          <div>
+            <label className="label" htmlFor="crossSell">Complete the room (up to 8 products)</label>
+            <select id="crossSell" name="crossSell" multiple size={8} defaultValue={crossSell} className="field">
+              {others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-ink/65">Hold Ctrl (or Cmd) to pick several. They show as “Complete the room” on this product’s page. Leave empty to show nothing.</p>
+          </div>
+        </div>
+      </fieldset>
       <fieldset className="rounded-xl border border-line p-4">
         <legend className="px-1 text-sm font-semibold">Also sold on other platforms</legend>
         <p className="text-xs text-ink/70">Tick a platform if this product is also sold there and paste its link. Customers see a small “Also available on” row on the product page. Leave unticked if it is not sold there.</p>

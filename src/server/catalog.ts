@@ -196,6 +196,12 @@ export async function listProductsPage(opts: ListOpts & { page?: number }) {
 
 export const emptyPage = () => ({ items: [] as CardProduct[], total: 0, page: 1, pages: 1, facets: Object.fromEntries(FILTER_KEYS.map((k) => [k, [] as string[]])) as Facets });
 
+/** Admin-curated trending searches (Admin > Store details). Empty until the owner adds some. */
+export async function getTrendingSearches(): Promise<string[]> {
+  const row = await prisma.siteSetting.findUnique({ where: { key: 'search.trending' } }).catch(() => null);
+  return Array.isArray(row?.value) ? (row!.value as unknown[]).filter((x): x is string => typeof x === 'string').slice(0, 8) : [];
+}
+
 /** Header search box suggestions. */
 export async function suggestProducts(q: string, take = 6) {
   const rows = await prisma.product.findMany({
@@ -218,6 +224,32 @@ export async function getRelated(categoryId: string, excludeId: string) {
   let rows = await load({ categoryId, NOT: { id: excludeId } });
   if (rows.length === 0) rows = await load({ NOT: { id: excludeId } });
   return (await toCards(rows)).slice(0, 4);
+}
+
+/** Everything the quick-view window needs to show options and add to cart without leaving the list. */
+export async function getQuickView(slug: string) {
+  const [p, coupons] = await Promise.all([getProductBySlug(slug), getPublicCoupons().catch(() => [])]);
+  if (!p) return null;
+  const image = productImage(p.images, p.category.slug);
+  return {
+    product: { id: p.id, slug: p.slug, name: p.name, image, lead: leadLabel(p), shortDesc: p.shortDesc, category: p.category.name },
+    variants: p.variants.map((v) => ({ id: v.id, sku: v.sku, label: v.label, packQty: v.packQty, pricePaise: v.pricePaise, mrpPaise: v.mrpPaise, stock: v.stock, size: v.size, finish: v.finish, finishColor: v.finishColor, storage: v.storage, imageUrl: v.imageUrl })),
+    coupons: coupons.map((c) => ({ code: c.code, kind: c.kind, value: c.value, minOrderPaise: c.minOrderPaise, maxDiscountPaise: c.maxDiscountPaise, startsAt: c.startsAt, endsAt: c.endsAt, isActive: c.isActive, usageLimit: null, usedCount: 0, description: '' })),
+  };
+}
+
+/** Hand-picked "complete the room" products, in the order the admin chose. Hidden/archived ones drop out. */
+export async function getCrossSell(ids: string[]) {
+  if (ids.length === 0) return [];
+  const cards = await toCards(await load({ id: { in: ids } }));
+  return ids.flatMap((id) => cards.find((c) => c.id === id) ?? []);
+}
+
+/** Cards for a list of slugs (recently viewed), keeping the order given. Unknown or hidden slugs are skipped. */
+export async function getCardsBySlugs(slugs: string[]) {
+  if (slugs.length === 0) return [];
+  const cards = await toCards(await load({ slug: { in: slugs } }));
+  return slugs.flatMap((s) => cards.find((c) => c.slug === s) ?? []);
 }
 
 export async function getWishlistCards(customerId: string) {

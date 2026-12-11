@@ -103,6 +103,10 @@ model Product {
   countryOfOrigin   String         @default("India")
   isBestseller      Boolean        @default(false)
   showcase          ShowcaseItem?
+  // Sprint 7: per-product FAQ (list of { q, a }) and hand-picked "complete the room" products
+  faqs              Json           @default("[]")
+  crossSellIds      String[]       @default([])
+  stockAlerts       StockAlert[]
 
   @@index([categoryId, isActive])
 }
@@ -544,6 +548,22 @@ model Attachment {
 
   @@index([ticketId])
   @@index([leadId])
+}
+
+// "Notify me when back in stock": one row per product and contact, sent once when stock rises above zero.
+model StockAlert {
+  id         String    @id @default(cuid())
+  productId  String
+  product    Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  phone      String?
+  email      String?
+  contact    String // normalised phone (10 digits) or lower-case email: used to stop duplicates
+  consentAt  DateTime  @default(now())
+  notifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([productId, contact])
+  @@index([productId, notifiedAt])
 }
 
 model Subscriber {

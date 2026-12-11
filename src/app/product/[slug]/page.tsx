@@ -9,9 +9,11 @@ import WishlistButton from '@/components/WishlistButton';
 import ReviewForm from '@/components/ReviewForm';
 import Stars from '@/components/Stars';
 import InfoAccordion from '@/components/InfoAccordion';
-import { getApprovedReviews, getProductBySlug, getPublicCoupons, getRelated, productImage } from '@/server/catalog';
+import RecentlyViewed from '@/components/RecentlyViewed';
+import { getApprovedReviews, getCrossSell, getProductBySlug, getPublicCoupons, getRelated, productImage } from '@/server/catalog';
+import { readFaqs } from '@/lib/faq';
 import { getStoreInfo, policyLines } from '@/server/store-info';
-import { abs, breadcrumbJsonLd, productJsonLd } from '@/lib/seo';
+import { abs, breadcrumbJsonLd, faqJsonLd, productJsonLd } from '@/lib/seo';
 import { dimensionText, leadLabel, productionDays } from '@/lib/product';
 import { PLATFORMS } from '@/lib/marketplaces';
 import { STORE, NATURAL_WOOD_NOTE } from '@/config/store';
@@ -38,12 +40,14 @@ export default async function ProductPage({ params }: { params: P }) {
   const { slug } = await params;
   const p = await getProductBySlug(slug).catch(() => null);
   if (!p) notFound();
-  const [related, rv, coupons, info] = await Promise.all([
+  const [related, rv, coupons, info, crossSell] = await Promise.all([
     getRelated(p.categoryId, p.id).catch(() => []),
     getApprovedReviews(p.id).catch(() => ({ reviews: [], count: 0, average: 0 })),
     getPublicCoupons().catch(() => []),
     getStoreInfo(),
+    getCrossSell(p.crossSellIds).catch(() => []),
   ]);
+  const faqs = readFaqs(p.faqs);
   const prices = p.variants.map((v) => v.pricePaise);
   const images = p.images.length ? p.images : [productImage(p.images, p.category.slug)];
   const wa = `https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent(`Hello Raazwood, I have a question about ${p.name}: ${abs('/product/' + p.slug)}\nMy pincode: `)}`;
@@ -83,7 +87,7 @@ export default async function ProductPage({ params }: { params: P }) {
 
       <ProductTop
         images={images}
-        product={{ slug: p.slug, name: p.name, image: images[0], lead }}
+        product={{ id: p.id, slug: p.slug, name: p.name, image: images[0], lead }}
         // only what the price calculation needs: the owner's internal note and usage counts stay on the server
         coupons={coupons.map((c) => ({ code: c.code, kind: c.kind, value: c.value, minOrderPaise: c.minOrderPaise, maxDiscountPaise: c.maxDiscountPaise, startsAt: c.startsAt, endsAt: c.endsAt, isActive: c.isActive, usageLimit: null, usedCount: 0, description: '' }))}
         variants={p.variants.map((v) => ({ id: v.id, sku: v.sku, label: v.label, packQty: v.packQty, pricePaise: v.pricePaise, mrpPaise: v.mrpPaise, stock: v.stock, size: v.size, finish: v.finish, finishColor: v.finishColor, storage: v.storage, imageUrl: v.imageUrl }))}
@@ -138,6 +142,29 @@ export default async function ProductPage({ params }: { params: P }) {
         </section>
       </div>
 
+      {crossSell.length > 0 && (
+        <section className="mt-16" aria-labelledby="cross">
+          <h2 id="cross" className="h-section">Complete the room</h2>
+          <p className="mt-1 text-sm text-ink/70">Pieces that go with {p.name}.</p>
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{crossSell.slice(0, 4).map((r) => <li key={r.id}><ProductCard p={r} /></li>)}</ul>
+        </section>
+      )}
+
+      {faqs.length > 0 && (
+        <section className="mt-16 max-w-3xl" aria-labelledby="pfaq">
+          <JsonLd data={faqJsonLd(faqs)} />
+          <h2 id="pfaq" className="h-section">Questions about this piece</h2>
+          <div className="card mt-4 divide-y divide-line">
+            {faqs.map((f) => (
+              <details key={f.q} className="group px-5 py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">{f.q}<span className="text-brand-dark transition group-open:rotate-45" aria-hidden="true">+</span></summary>
+                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink/75">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section id="reviews" className="mt-16 scroll-mt-24" aria-labelledby="rev">
         <h2 id="rev" className="h-section">Customer reviews</h2>
         {rv.count > 0 ? <p className="mt-2 flex items-center gap-2 text-sm"><Stars value={rv.average} size="text-lg" /> {rv.average} out of 5 · {rv.count} review{rv.count > 1 ? 's' : ''}</p> : <p className="mt-1 text-sm text-ink/70">No reviews yet. Bought this piece? Be the first to review it.</p>}
@@ -162,6 +189,8 @@ export default async function ProductPage({ params }: { params: P }) {
           <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{related.map((r) => <li key={r.id}><ProductCard p={r} /></li>)}</ul>
         </section>
       )}
+
+      <RecentlyViewed current={p.slug} />
     </div>
   );
 }

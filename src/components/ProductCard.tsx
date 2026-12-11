@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { WishlistHeart, QuickAdd } from './CardActions';
+import QuickView from './QuickView';
 import { formatINR, discountPercent } from '@/lib/money';
 import type { CardProduct } from '@/server/catalog';
 
@@ -21,6 +22,7 @@ export default function ProductCard({ p, priority = false, badge }: { p: CardPro
           {off > 0 && <span className="chip bg-walnut text-white">{off}% off</span>}
         </div>
         <div className="absolute right-3 top-3"><WishlistHeart productId={p.id} name={p.name} /></div>
+        <div className="absolute bottom-3 left-3 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"><QuickView slug={p.slug} name={p.name} /></div>
       </div>
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-center justify-between gap-2 text-xs text-ink/70">

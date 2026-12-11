@@ -15,7 +15,8 @@ import { toPaise } from '@/lib/money';
 import { slugify } from '@/lib/seo';
 import { audit } from '@/server/audit';
 import { PLATFORMS, cleanMarketplaceUrl, type Platform } from '@/lib/marketplaces';
-import { notifyOrderStatus } from '@/server/notify';
+import { notifyBackInStock, notifyOrderStatus } from '@/server/notify';
+import { parseFaqText } from '@/lib/faq';
 
 const lines = (v: FormDataEntryValue | null) => String(v ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
 const bounce = (path: string, msg: string): never => redirect(`${path}?error=${encodeURIComponent(msg)}`);
@@ -80,7 +81,17 @@ function parseProduct(fd: FormData) {
     if (!url) { linkError = `${pl.label}: paste a valid ${pl.label} product link (it must be on ${pl.label}'s own website), or untick it.`; break; }
     links.push({ platform: pl.key, url });
   }
-  return { parsed, images, features: lines(fd.get('features')), links, linkError };
+  const faqs = parseFaqText(String(fd.get('faqs') ?? ''));
+  const picked = fd.getAll('crossSell').map(String).filter((s) => /^[a-z0-9]{8,40}$/.test(s)).slice(0, 8);
+  return { parsed, images, features: lines(fd.get('features')), links, linkError, faqs, picked };
+}
+
+/** Keep only products that exist (and not the product itself), in the order the admin ticked them. */
+async function cleanCrossSell(picked: string[], selfId?: string) {
+  if (picked.length === 0) return [];
+  const found = await prisma.product.findMany({ where: { id: { in: picked }, deletedAt: null, ...(selfId ? { NOT: { id: selfId } } : {}) }, select: { id: true } });
+  const ok = new Set(found.map((f) => f.id));
+  return picked.filter((id) => ok.has(id));
 }
 
 /** Replace this product's platform links with exactly the ticked ones. */
@@ -99,12 +110,12 @@ function toData(d: ProductForm) {
 
 export async function createProductAction(fd: FormData) {
   const admin = await requireAdmin();
-  const { parsed, images, features, links, linkError } = parseProduct(fd);
+  const { parsed, images, features, links, linkError, faqs, picked } = parseProduct(fd);
   if (linkError) bounce('/admin/products/new', linkError);
   if (!parsed.success) bounce('/admin/products/new', parsed.error.issues[0].path.join('.') + ': ' + parsed.error.issues[0].message);
   const d = parsed.data!;
   try {
-    const p = await prisma.product.create({ data: { ...toData(d), images, features } });
+    const p = await prisma.product.create({ data: { ...toData(d), images, features, faqs, crossSellIds: await cleanCrossSell(picked) } });
     await saveLinks(p.id, links);
     await audit(admin.email, 'product.create', 'Product', p.id, { name: p.name, slug: p.slug, platforms: links.map((l) => l.platform) });
     revalidatePath('/', 'layout');
@@ -117,14 +128,14 @@ export async function createProductAction(fd: FormData) {
 
 export async function updateProductAction(id: string, fd: FormData) {
   const admin = await requireAdmin();
-  const { parsed, images, features, links, linkError } = parseProduct(fd);
+  const { parsed, images, features, links, linkError, faqs, picked } = parseProduct(fd);
   if (linkError) bounce(`/admin/products/${id}`, linkError);
   if (!parsed.success) bounce(`/admin/products/${id}`, parsed.error.issues[0].path.join('.') + ': ' + parsed.error.issues[0].message);
   try {
     // add new links after the existing pictures
     const current = await prisma.product.findUnique({ where: { id }, select: { images: true } });
     const merged = [...new Set([...(current?.images ?? []), ...images])].slice(0, MAX_PRODUCT_IMAGES);
-    await prisma.product.update({ where: { id }, data: { ...toData(parsed.data!), images: merged, features } });
+    await prisma.product.update({ where: { id }, data: { ...toData(parsed.data!), images: merged, features, faqs, crossSellIds: await cleanCrossSell(picked, id) } });
     await saveLinks(id, links);
     await audit(admin.email, 'product.update', 'Product', id, { name: parsed.data!.name, isActive: parsed.data!.isActive, platforms: links.map((l) => l.platform) });
   } catch {
@@ -147,6 +158,8 @@ export async function saveVariantAction(productId: string, variantId: string | n
     else await prisma.variant.create({ data: { ...data, productId } });
     // price and stock changes are what the README asks to audit
     await audit(admin.email, variantId ? 'variant.update' : 'variant.create', 'Variant', variantId, { productId, sku: data.sku, before, after: { pricePaise: data.pricePaise, mrpPaise: data.mrpPaise, stock: data.stock } });
+    // stock went from nothing to something: tell the people who asked to be notified
+    if (data.stock > 0 && (!before || before.stock <= 0)) await notifyBackInStock(productId);
   } catch {
     bounce(`/admin/products/${productId}`, 'Could not save variant (is the SKU already used?)');
   }
@@ -169,9 +182,23 @@ export async function updateOrderStatusAction(orderId: string, to: Status) {
   if (from) {
     await audit(admin.email, 'order.status', 'Order', orderId, { from, to });
     if (from !== 'PENDING_PAYMENT') await notifyOrderStatus(orderId, to); // nothing to tell for an unpaid order
+    else if (to === 'CANCELLED') { // stock came back: wake any "notify me" waiters
+      const items = await prisma.orderItem.findMany({ where: { orderId }, select: { variant: { select: { productId: true } } } });
+      for (const pid of new Set(items.map((i) => i.variant.productId))) await notifyBackInStock(pid);
+    }
   }
   revalidatePath(`/admin/orders/${orderId}`);
   redirect(`/admin/orders/${orderId}`);
+}
+
+/** Trending searches shown when a visitor clicks the search box: one phrase per line, up to 8. */
+export async function saveTrendingAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const terms = [...new Set(lines(fd.get('trending')).map((t) => t.replace(/\s+/g, ' ').slice(0, 40)).filter((t) => t.length >= 2))].slice(0, 8);
+  await prisma.siteSetting.upsert({ where: { key: 'search.trending' }, update: { value: terms }, create: { key: 'search.trending', value: terms } });
+  await audit(admin.email, 'search.trending', 'SiteSetting', 'search.trending', { terms });
+  revalidatePath('/', 'layout');
+  redirect('/admin/store?saved=1');
 }
 
 /** Soft delete (README §5): hidden everywhere, kept for old orders and invoices. Can be restored. */

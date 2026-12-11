@@ -48,6 +48,7 @@ export default function AdminNav({ counts, email, logout }: { counts: { utr: num
       { href: '/admin/products', label: 'Products', icon: 'box' },
       { href: '/admin/categories', label: 'Categories', icon: 'grid' },
       { href: '/admin/reviews', label: 'Reviews', icon: 'star', badge: counts.reviews },
+      { href: '/admin/alerts', label: 'Waiting lists', icon: 'chat' },
     ] },
     { title: 'Store', items: [
       { href: '/admin/hero', label: 'Homepage hero', icon: 'image' },

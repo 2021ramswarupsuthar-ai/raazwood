@@ -185,6 +185,22 @@ export const claimSchema = z.object({
   videoUrl: z.string().trim().max(500).default(''),
 });
 
+/** "Notify me when back in stock": a 10-digit mobile number or an email address, plus consent. */
+export const stockAlertSchema = z.object({
+  productId: z.string().min(8).max(40),
+  contact: z.string().trim().min(5, 'Enter a mobile number or email').max(120),
+  consent: z.literal(true, { message: 'Please tick the box so we can message you' }),
+}).transform((d, ctx) => {
+  const raw = d.contact.toLowerCase();
+  if (raw.includes('@')) {
+    if (!z.string().email().safeParse(raw).success) { ctx.addIssue({ code: 'custom', message: 'Enter a valid email address', path: ['contact'] }); return z.NEVER; }
+    return { productId: d.productId, email: raw, phone: null as string | null, contact: raw };
+  }
+  const digits = raw.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
+  if (!/^[6-9]\d{9}$/.test(digits)) { ctx.addIssue({ code: 'custom', message: 'Enter a valid 10-digit mobile number', path: ['contact'] }); return z.NEVER; }
+  return { productId: d.productId, email: null as string | null, phone: digits, contact: digits };
+});
+
 export const newsletterSchema = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address').max(120),
   consent: z.literal(true, { message: 'Please tick the box to subscribe' }),

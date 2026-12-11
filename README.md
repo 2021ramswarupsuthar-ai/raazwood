@@ -88,6 +88,18 @@ Brand assets in `public/brand` were cut from the supplied PNG logos. A true vect
 
 ---
 
+## Sprint 7, batch 1 as built (customer shopping)
+
+- **Notify me when back in stock:** a sold-out size shows a form (mobile or email, with consent). `POST /api/stock-alert`, table `StockAlert`. Each person is messaged **once** when the owner adds stock to a sold-out size or a cancelled unpaid order puts stock back (`notifyBackInStock` in `src/server/notify.ts`). Without Resend / MSG91 / WhatsApp keys the message is printed to the dev log. Admin > Waiting lists shows who is waiting.
+- **Per-product FAQ:** Admin > Product > "Questions and matching products" (`Q:` / `A:` text, up to 12). Shown as an accordion with `FAQPage` JSON-LD. Stored in `Product.faqs`.
+- **Complete the room:** the owner picks up to 8 products per product (`Product.crossSellIds`); hidden or archived ones drop out.
+- **Recently viewed:** kept in the visitor's own browser (`localStorage`), nothing is stored on the server. `GET /api/products/cards?slugs=`.
+- **Search:** recent searches (browser only) and owner-curated trending searches (Admin > Store details) appear when the box is clicked while empty.
+- **Quick view:** button on every product card (`GET /api/products/quick?slug=`): options, price, coupon price and add to cart / buy now without leaving the list.
+- **Database:** migration `sprint7_batch1` adds `Product.faqs`, `Product.crossSellIds` and the `StockAlert` table.
+
+---
+
 ## 1. Project Goals
 
 1. A fast, mobile-first online store where customers can browse, search, add to cart and pay via **UPI**.

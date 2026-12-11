@@ -18,6 +18,8 @@ export const limiters = {
   claim: createLimiter({ windowMs: 60 * 60_000, max: 8 }),
   newsletter: createLimiter({ windowMs: 60 * 60_000, max: 10 }),
   track: createLimiter({ windowMs: 15 * 60_000, max: 10 }),
+  stockAlert: createLimiter({ windowMs: 60 * 60_000, max: 12 }),
+  cards: createLimiter({ windowMs: 60_000, max: 60 }),
 };
 
 export function clientIp(req: Request): string {

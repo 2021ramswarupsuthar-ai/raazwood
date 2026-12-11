@@ -3,12 +3,15 @@ import { prisma } from '@/server/db';
 import { normalizeStoreInfo, missingStoreInfo, type StoreInfo } from '@/lib/support';
 import { Field, Flash } from '@/components/AdminUi';
 import { saveStoreInfoAction } from '../manage-actions';
+import { saveTrendingAction } from '../actions';
+import { getTrendingSearches } from '@/server/catalog';
 
 export default async function StoreDetails({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
   await requireAdmin();
   const { error, saved } = await searchParams;
   const row = await prisma.siteSetting.findUnique({ where: { key: 'store' } });
   const i = normalizeStoreInfo(row?.value);
+  const trending = await getTrendingSearches();
   const missing = missingStoreInfo(i);
   const area = (name: keyof StoreInfo, label: string, hint?: string) => (
     <div>
@@ -64,6 +67,12 @@ export default async function StoreDetails({ searchParams }: { searchParams: Pro
           </div>
         </section>
         <button className="btn btn-primary">Save details</button>
+      </form>
+      <form action={saveTrendingAction} className="card mt-8 space-y-3 p-5">
+        <h2>Trending searches</h2>
+        <p className="text-sm text-ink/70">Shown under the search box before anyone types. One phrase per line, up to 8, for example “king size bed”. Leave empty to hide the list.</p>
+        <textarea name="trending" rows={5} maxLength={400} defaultValue={trending.join('\n')} className="field" aria-label="Trending searches" />
+        <button className="btn btn-primary">Save trending searches</button>
       </form>
     </div>
   );
