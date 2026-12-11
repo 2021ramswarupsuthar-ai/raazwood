@@ -2,8 +2,9 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
+import { ROLE_LABEL, roleAtLeast, type AdminRole } from '@/lib/roles';
 
-type Item = { href: string; label: string; icon: string; badge?: number };
+type Item = { href: string; label: string; icon: string; badge?: number; min?: AdminRole };
 type Group = { title: string; items: Item[] };
 
 // 24x24 stroke icon paths
@@ -31,33 +32,37 @@ export function Icon({ name }: { name: string }) {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0"><path d={ICON[name]} /></svg>;
 }
 
-export default function AdminNav({ counts, email, logout }: { counts: { utr: number; reviews: number; claims: number; leads: number }; email: string; logout: React.ReactNode }) {
+export default function AdminNav({ counts, email, role, logout }: { counts: { utr: number; reviews: number; claims: number; leads: number }; email: string; role: AdminRole; logout: React.ReactNode }) {
   const path = usePathname() ?? '';
   const [open, setOpen] = useState(false);
-  const groups: Group[] = [
+  const all: Group[] = [
     { title: 'Overview', items: [{ href: '/admin', label: 'Dashboard', icon: 'dash' }] },
     { title: 'Sales', items: [
       { href: '/admin/orders', label: 'Orders', icon: 'orders', badge: counts.utr },
-      { href: '/admin/payments', label: 'Payments', icon: 'pay' },
+      { href: '/admin/payments', label: 'Payments', icon: 'pay', min: 'MANAGER' },
       { href: '/admin/customers', label: 'Customers', icon: 'users' },
-      { href: '/admin/coupons', label: 'Coupons', icon: 'tag' },
+      { href: '/admin/coupons', label: 'Coupons', icon: 'tag', min: 'MANAGER' },
       { href: '/admin/claims', label: 'Claims', icon: 'shield', badge: counts.claims },
       { href: '/admin/leads', label: 'Enquiries', icon: 'chat', badge: counts.leads },
     ] },
     { title: 'Catalog', items: [
-      { href: '/admin/products', label: 'Products', icon: 'box' },
-      { href: '/admin/categories', label: 'Categories', icon: 'grid' },
+      { href: '/admin/products', label: 'Products', icon: 'box', min: 'MANAGER' },
+      { href: '/admin/inventory', label: 'Stock', icon: 'grid', min: 'MANAGER' },
+      { href: '/admin/categories', label: 'Categories', icon: 'grid', min: 'MANAGER' },
       { href: '/admin/reviews', label: 'Reviews', icon: 'star', badge: counts.reviews },
       { href: '/admin/alerts', label: 'Waiting lists', icon: 'chat' },
     ] },
     { title: 'Store', items: [
-      { href: '/admin/hero', label: 'Homepage hero', icon: 'image' },
-      { href: '/admin/blog', label: 'Blog / guides', icon: 'pen' },
-      { href: '/admin/delivery', label: 'Delivery zones', icon: 'truck' },
-      { href: '/admin/store', label: 'Store details', icon: 'shop' },
-      { href: '/admin/audit', label: 'Audit log', icon: 'log' },
+      { href: '/admin/hero', label: 'Homepage hero', icon: 'image', min: 'MANAGER' },
+      { href: '/admin/blog', label: 'Blog / guides', icon: 'pen', min: 'MANAGER' },
+      { href: '/admin/delivery', label: 'Delivery zones', icon: 'truck', min: 'MANAGER' },
+      { href: '/admin/store', label: 'Store details', icon: 'shop', min: 'OWNER' },
+      { href: '/admin/staff', label: 'Staff', icon: 'users', min: 'OWNER' },
+      { href: '/admin/audit', label: 'Audit log', icon: 'log', min: 'OWNER' },
     ] },
   ];
+  // show only what this person may open
+  const groups = all.map((g) => ({ ...g, items: g.items.filter((it) => roleAtLeast(role, it.min ?? 'SUPPORT')) })).filter((g) => g.items.length > 0);
   const active = (href: string) => (href === '/admin' ? path === '/admin' : path === href || path.startsWith(href + '/'));
 
   const nav = (
@@ -85,7 +90,7 @@ export default function AdminNav({ counts, email, logout }: { counts: { utr: num
     <div className="border-t border-white/10 p-3">
       <Link href="/" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-bone/75 hover:bg-white/5 hover:text-bone"><Icon name="eye" /> View storefront</Link>
       <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-white/5 px-3 py-2">
-        <span className="min-w-0"><span className="block text-[11px] text-bone/50">Signed in</span><span className="block truncate text-xs text-bone">{email}</span></span>
+        <span className="min-w-0"><span className="block text-[11px] text-bone/50">Signed in · {ROLE_LABEL[role]}</span><span className="block truncate text-xs text-bone">{email}</span></span>
         <span className="text-xs [&_button]:inline-flex [&_button]:items-center [&_button]:gap-1 [&_button]:text-brand [&_button]:hover:underline">{logout}</span>
       </div>
     </div>

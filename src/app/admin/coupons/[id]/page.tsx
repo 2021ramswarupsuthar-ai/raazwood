@@ -7,7 +7,7 @@ import CouponForm from '@/components/CouponForm';
 import { saveCouponAction } from '../../manage-actions';
 
 export default async function EditCoupon({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
-  await requireAdmin();
+  await requireAdmin('MANAGER');
   const [{ id }, { error }] = await Promise.all([params, searchParams]);
   const c = await prisma.coupon.findUnique({ where: { id } });
   if (!c) notFound();

@@ -12,7 +12,7 @@ const LINK: Record<string, (id: string) => string> = {
 };
 
 export default async function Audit({ searchParams }: { searchParams: Promise<{ entity?: string }> }) {
-  await requireAdmin();
+  await requireAdmin('OWNER');
   const { entity } = await searchParams;
   const logs = await prisma.auditLog.findMany({ where: entity ? { entity } : {}, orderBy: { createdAt: 'desc' }, take: 300 });
   const entities = ['Order', 'Product', 'Variant', 'Category', 'Coupon', 'Review', 'BlogPost', 'DeliveryZone', 'HeroSlide', 'SiteSetting', 'SupportTicket', 'Lead'];

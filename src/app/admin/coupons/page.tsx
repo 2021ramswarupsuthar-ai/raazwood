@@ -8,7 +8,7 @@ import CouponForm from '@/components/CouponForm';
 import { saveCouponAction } from '../manage-actions';
 
 export default async function Coupons({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
-  await requireAdmin();
+  await requireAdmin('MANAGER');
   const { error, saved } = await searchParams;
   const coupons = await prisma.coupon.findMany({ orderBy: { createdAt: 'desc' } });
   const now = new Date();

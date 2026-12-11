@@ -17,6 +17,7 @@ import { audit } from '@/server/audit';
 import { PLATFORMS, cleanMarketplaceUrl, type Platform } from '@/lib/marketplaces';
 import { notifyBackInStock, notifyOrderStatus } from '@/server/notify';
 import { parseFaqText } from '@/lib/faq';
+import { parseRefundPaise, parseTracking, type TrackingInput } from '@/lib/tracking';
 
 const lines = (v: FormDataEntryValue | null) => String(v ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
 const bounce = (path: string, msg: string): never => redirect(`${path}?error=${encodeURIComponent(msg)}`);
@@ -109,7 +110,7 @@ function toData(d: ProductForm) {
 }
 
 export async function createProductAction(fd: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const { parsed, images, features, links, linkError, faqs, picked } = parseProduct(fd);
   if (linkError) bounce('/admin/products/new', linkError);
   if (!parsed.success) bounce('/admin/products/new', parsed.error.issues[0].path.join('.') + ': ' + parsed.error.issues[0].message);
@@ -127,7 +128,7 @@ export async function createProductAction(fd: FormData) {
 }
 
 export async function updateProductAction(id: string, fd: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const { parsed, images, features, links, linkError, faqs, picked } = parseProduct(fd);
   if (linkError) bounce(`/admin/products/${id}`, linkError);
   if (!parsed.success) bounce(`/admin/products/${id}`, parsed.error.issues[0].path.join('.') + ': ' + parsed.error.issues[0].message);
@@ -146,7 +147,7 @@ export async function updateProductAction(id: string, fd: FormData) {
 }
 
 export async function saveVariantAction(productId: string, variantId: string | null, fd: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const parsed = variantFormSchema.safeParse(Object.fromEntries(fd.entries()));
   if (!parsed.success) bounce(`/admin/products/${productId}`, parsed.error.issues[0].path.join('.') + ': ' + parsed.error.issues[0].message);
   const v = parsed.data!;
@@ -167,12 +168,60 @@ export async function saveVariantAction(productId: string, variantId: string | n
   redirect(`/admin/products/${productId}?saved=1`);
 }
 
-export async function updateOrderStatusAction(orderId: string, to: Status) {
+/** Save courier details; optionally mark the order shipped in the same step (the customer then gets the tracking link). */
+export async function saveTrackingAction(orderId: string, markShipped: boolean, fd: FormData) {
   const admin = await requireAdmin();
+  const t = parseTracking(fd);
+  if ('error' in t) bounce(`/admin/orders/${orderId}`, t.error);
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { status: true } });
+  if (!order || !['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(order.status)) bounce(`/admin/orders/${orderId}`, 'Tracking can be added only to a paid order.');
+  await prisma.order.update({ where: { id: orderId }, data: t as TrackingInput });
+  await audit(admin.email, 'order.tracking', 'Order', orderId, t as TrackingInput);
+  if (markShipped && order!.status === 'PROCESSING') {
+    const r = await prisma.order.updateMany({ where: { id: orderId, status: 'PROCESSING' }, data: { status: 'SHIPPED', shippedAt: new Date() } });
+    if (r.count === 1) {
+      await audit(admin.email, 'order.status', 'Order', orderId, { from: 'PROCESSING', to: 'SHIPPED' });
+      await notifyOrderStatus(orderId, 'SHIPPED');
+    }
+  }
+  revalidatePath(`/admin/orders/${orderId}`);
+  revalidatePath(`/order`, 'layout');
+  redirect(`/admin/orders/${orderId}?saved=1`);
+}
+
+/**
+ * Write down a refund that was paid from the bank, UPI app or Razorpay dashboard. Money is not moved from here.
+ * A full refund also marks the order Refunded (and tells the customer).
+ */
+export async function recordRefundAction(orderId: string, fd: FormData) {
+  const admin = await requireAdmin('MANAGER');
+  const o = await prisma.order.findUnique({ where: { id: orderId }, select: { status: true, totalPaise: true, refundedPaise: true } });
+  if (!o || ['PENDING_PAYMENT', 'EXPIRED'].includes(o.status)) bounce(`/admin/orders/${orderId}`, 'Only a paid order can be refunded.');
+  const amount = parseRefundPaise(String(fd.get('amount') ?? ''), o!.totalPaise - o!.refundedPaise);
+  if (typeof amount !== 'number') bounce(`/admin/orders/${orderId}`, amount.error);
+  const refundRef = String(fd.get('refundRef') ?? '').trim().slice(0, 80);
+  const refundNote = String(fd.get('refundNote') ?? '').trim().slice(0, 300);
+  if (!refundRef) bounce(`/admin/orders/${orderId}`, 'Enter the UTR or refund reference so the payment can be traced.');
+  const total = o!.refundedPaise + (amount as number);
+  await prisma.order.update({ where: { id: orderId }, data: { refundedPaise: total, refundedAt: new Date(), refundRef, refundNote } });
+  await audit(admin.email, 'order.refund', 'Order', orderId, { amountPaise: amount, totalRefundedPaise: total, refundRef });
+  if (total >= o!.totalPaise && canTransition(o!.status as Status, 'REFUNDED')) {
+    const r = await prisma.order.updateMany({ where: { id: orderId, status: o!.status }, data: { status: 'REFUNDED' } });
+    if (r.count === 1) {
+      await audit(admin.email, 'order.status', 'Order', orderId, { from: o!.status, to: 'REFUNDED' });
+      await notifyOrderStatus(orderId, 'REFUNDED');
+    }
+  }
+  revalidatePath(`/admin/orders/${orderId}`);
+  redirect(`/admin/orders/${orderId}?saved=1`);
+}
+
+export async function updateOrderStatusAction(orderId: string, to: Status) {
+  const admin = await requireAdmin(to === 'REFUNDED' ? 'MANAGER' : 'SUPPORT');
   const from = await prisma.$transaction(async (tx) => {
     const o = await tx.order.findUnique({ where: { id: orderId }, include: { items: true } });
     if (!o || !canTransition(o.status as Status, to)) return null;
-    const r = await tx.order.updateMany({ where: { id: orderId, status: o.status }, data: { status: to, ...(to === 'DELIVERED' ? { deliveredAt: new Date() } : {}) } });
+    const r = await tx.order.updateMany({ where: { id: orderId, status: o.status }, data: { status: to, ...(to === 'DELIVERED' ? { deliveredAt: new Date() } : {}), ...(to === 'SHIPPED' ? { shippedAt: new Date() } : {}) } });
     if (r.count !== 1) return null;
     if (o.status === 'PENDING_PAYMENT' && to === 'CANCELLED') {
       for (const it of o.items) await tx.variant.update({ where: { id: it.variantId }, data: { stock: { increment: it.qty } } });
@@ -193,7 +242,7 @@ export async function updateOrderStatusAction(orderId: string, to: Status) {
 
 /** Trending searches shown when a visitor clicks the search box: one phrase per line, up to 8. */
 export async function saveTrendingAction(fd: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const terms = [...new Set(lines(fd.get('trending')).map((t) => t.replace(/\s+/g, ' ').slice(0, 40)).filter((t) => t.length >= 2))].slice(0, 8);
   await prisma.siteSetting.upsert({ where: { key: 'search.trending' }, update: { value: terms }, create: { key: 'search.trending', value: terms } });
   await audit(admin.email, 'search.trending', 'SiteSetting', 'search.trending', { terms });
@@ -203,7 +252,7 @@ export async function saveTrendingAction(fd: FormData) {
 
 /** Soft delete (README §5): hidden everywhere, kept for old orders and invoices. Can be restored. */
 export async function archiveProductAction(id: string, archive: boolean) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   await prisma.product.update({ where: { id }, data: archive ? { deletedAt: new Date(), isActive: false } : { deletedAt: null } });
   await audit(admin.email, archive ? 'product.archive' : 'product.restore', 'Product', id);
   revalidatePath('/', 'layout');

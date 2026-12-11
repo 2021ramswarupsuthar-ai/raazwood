@@ -9,7 +9,7 @@ import ImageUploader from '@/components/ImageUploader';
 import { deleteSlideAction, moveSlideAction, saveHeroSettingsAction, saveShowcaseAction, updateSlideAction } from '../manage-actions';
 
 export default async function HeroAdmin({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
-  await requireAdmin();
+  await requireAdmin('MANAGER');
   const { error, saved } = await searchParams;
   const [settings, banners, showcase, products] = await Promise.all([
     getHeroSettings(),

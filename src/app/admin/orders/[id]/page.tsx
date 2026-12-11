@@ -6,12 +6,15 @@ import { formatINR } from '@/lib/money';
 import { STATUS_LABEL, allowedNext, type Status } from '@/lib/order-status';
 import { Flash } from '@/components/AdminUi';
 import StatusBadge from '@/components/StatusBadge';
-import { updateOrderStatusAction } from '../../actions';
+import { roleAtLeast } from '@/lib/roles';
+import { COURIERS } from '@/lib/tracking';
+import { recordRefundAction, saveTrackingAction, updateOrderStatusAction } from '../../actions';
 import { confirmUtrAction, rejectUtrAction } from '../../manage-actions';
 
-export default async function OrderDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
-  await requireAdmin();
-  const [{ id }, { error }] = await Promise.all([params, searchParams]);
+export default async function OrderDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string }> }) {
+  const me = await requireAdmin();
+  const can = roleAtLeast(me.role, 'MANAGER'); // refunds are money: managers and owners only
+  const [{ id }, { error, saved }] = await Promise.all([params, searchParams]);
   const o = await prisma.order.findUnique({ where: { id }, include: { items: true, payments: true, customer: { select: { id: true, name: true } } } });
   if (!o) notFound();
   const next = allowedNext(o.status as Status);
@@ -22,7 +25,7 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
       <Link href="/admin/orders" className="text-sm text-brand-dark underline">← All orders</Link>
       <h1 className="mt-2 font-display text-4xl font-semibold">Order {o.publicId}</h1>
       <p className="mt-1 text-ink/70"><StatusBadge status={o.status} /> · {manual ? 'Manual UPI' : 'Razorpay'}{o.invoiceNo ? ` · Invoice ${o.invoiceNo}` : ''} · placed {o.createdAt.toLocaleString('en-IN')}</p>
-      <Flash error={error} />
+      <Flash saved={saved} error={error} />
       {o.notes && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Notes: {o.notes}</p>}
 
       {manual && (o.status === 'PENDING_PAYMENT' || o.status === 'EXPIRED') && (
@@ -63,9 +66,40 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
 
       <section className="mt-4 rounded-2xl bg-white p-5 ring-1 ring-line/70 text-sm"><h2 className="font-display text-xl font-semibold">Payments</h2>{o.payments.length === 0 ? <p className="mt-2 text-ink/70">No payment events yet.</p> : <ul className="mt-2 space-y-1">{o.payments.map((p) => (<li key={p.id}>{p.provider} · {p.providerPaymentId} · {p.status} · {formatINR(p.amountPaise)} · {p.createdAt.toLocaleString('en-IN')}</li>))}</ul>}{o.status !== 'PENDING_PAYMENT' && <p className="mt-3 text-xs text-ink/70">{manual ? 'Refund manual UPI payments from your bank or UPI app.' : 'Refunds are issued from the Razorpay dashboard.'} Then mark the order as Refunded here (the customer is notified).</p>}</section>
 
+      {['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(o.status) && (
+        <section className="mt-4 rounded-2xl bg-white p-5 ring-1 ring-line/70 text-sm" aria-labelledby="trk">
+          <h2 id="trk" className="font-display text-xl font-semibold">Courier and tracking</h2>
+          <p className="mt-1 text-ink/70">The customer sees this on their order page{o.status === 'PROCESSING' ? ' and in the shipped message' : ''}.{o.shippedAt ? ` Shipped ${o.shippedAt.toLocaleDateString('en-IN')}.` : ''}</p>
+          <form className="mt-3 grid gap-3 sm:grid-cols-3">
+            <div><label className="label" htmlFor="courierName">Courier / transport</label><input id="courierName" name="courierName" list="couriers" required maxLength={60} defaultValue={o.courierName} className="field" /><datalist id="couriers">{COURIERS.map((c) => <option key={c} value={c} />)}</datalist></div>
+            <div><label className="label" htmlFor="trackingNo">Tracking / LR number</label><input id="trackingNo" name="trackingNo" maxLength={60} defaultValue={o.trackingNo} className="field" /></div>
+            <div><label className="label" htmlFor="trackingUrl">Tracking link (optional)</label><input id="trackingUrl" name="trackingUrl" type="url" maxLength={300} defaultValue={o.trackingUrl} placeholder="https://" className="field" /></div>
+            <div className="flex flex-wrap gap-3 sm:col-span-3">
+              <button formAction={saveTrackingAction.bind(null, o.id, false)} className="btn btn-ghost">Save details</button>
+              {o.status === 'PROCESSING' && <button formAction={saveTrackingAction.bind(null, o.id, true)} className="btn btn-primary">Save and mark shipped</button>}
+            </div>
+          </form>
+        </section>
+      )}
+
+      {can && !['PENDING_PAYMENT', 'EXPIRED'].includes(o.status) && (
+        <section className="mt-4 rounded-2xl bg-white p-5 ring-1 ring-line/70 text-sm" aria-labelledby="rfd">
+          <h2 id="rfd" className="font-display text-xl font-semibold">Refund record</h2>
+          <p className="mt-1 text-ink/70">Refunded so far: <strong>{formatINR(o.refundedPaise)}</strong> of {formatINR(o.totalPaise)}{o.refundRef ? ` · last reference ${o.refundRef}` : ''}. Pay the money from your bank, UPI app or the Razorpay dashboard first, then write it down here. A full refund marks the order Refunded and tells the customer.</p>
+          {o.refundedPaise < o.totalPaise && (
+            <form action={recordRefundAction.bind(null, o.id)} className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div><label className="label" htmlFor="amount">Amount (₹)</label><input id="amount" name="amount" inputMode="decimal" required defaultValue={((o.totalPaise - o.refundedPaise) / 100).toFixed(2)} className="field" /></div>
+              <div><label className="label" htmlFor="refundRef">UTR / refund reference</label><input id="refundRef" name="refundRef" required maxLength={80} className="field" /></div>
+              <div><label className="label" htmlFor="refundNote">Note</label><input id="refundNote" name="refundNote" maxLength={300} placeholder="Reason, e.g. damaged on arrival" className="field" /></div>
+              <div className="sm:col-span-3"><button className="btn btn-primary">Record refund</button></div>
+            </form>
+          )}
+        </section>
+      )}
+
       {next.length > 0 && (
         <div className="mt-6 flex flex-wrap gap-3">
-          {next.map((s) => (<form key={s} action={updateOrderStatusAction.bind(null, o.id, s)}><button className={`btn ${s === 'CANCELLED' || s === 'REFUNDED' ? 'btn-ghost' : 'btn-primary'}`}>Mark as {STATUS_LABEL[s].toLowerCase()}</button></form>))}
+          {next.filter((s) => s !== 'REFUNDED' || can).map((s) => (<form key={s} action={updateOrderStatusAction.bind(null, o.id, s)}><button className={`btn ${s === 'CANCELLED' || s === 'REFUNDED' ? 'btn-ghost' : 'btn-primary'}`}>Mark as {STATUS_LABEL[s].toLowerCase()}</button></form>))}
         </div>
       )}
       <p className="mt-6 flex flex-wrap gap-4 text-sm">

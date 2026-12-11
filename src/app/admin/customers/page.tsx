@@ -7,7 +7,8 @@ import { DownloadLink } from '@/components/AdminUi';
 const PAID = ['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'] as const;
 
 export default async function Customers({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  await requireAdmin();
+  const me = await requireAdmin();
+  const canExport = me.role !== 'SUPPORT';
   const { q } = await searchParams;
   const term = q?.trim().slice(0, 60);
   const customers = await prisma.customer.findMany({
@@ -22,7 +23,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-display text-4xl font-semibold">Customers</h1>
-        <DownloadLink href="/admin/export/customers">Export CSV</DownloadLink>
+        {canExport && <DownloadLink href="/admin/export/customers">Export CSV</DownloadLink>}
       </div>
       <p className="mt-1 text-sm text-ink/70">Customers with an account (OTP login). Guest orders are in Orders; they join an account automatically when that phone number logs in.</p>
       <form className="mt-4 flex gap-2" action="/admin/customers"><input name="q" defaultValue={term} placeholder="Search phone, name or email" className="field max-w-sm" /><button className="btn btn-primary">Search</button></form>

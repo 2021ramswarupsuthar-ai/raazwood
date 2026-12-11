@@ -17,8 +17,9 @@ import { MAX_SHOWCASE, isModelKey } from '@/lib/showcase';
 import { nextTicketStatuses, normalizeStoreInfo, type TicketStatus } from '@/lib/support';
 import { saveStoreInfo } from '@/server/store-info';
 import { IMAGE_TYPES } from '@/lib/product';
-import { notifyClaim } from '@/server/notify';
+import { notifyBackInStock, notifyClaim } from '@/server/notify';
 import { saveHeroSettings } from '@/server/hero';
+import { planProductImport, type ExistingVariant } from '@/lib/product-import';
 
 const bounce = (path: string, msg: string): never => redirect(`${path}${path.includes('?') ? '&' : '?'}error=${encodeURIComponent(msg)}`);
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
@@ -28,7 +29,7 @@ const isRedirect = (e: unknown) => Boolean(e && typeof e === 'object' && 'digest
 // ---------- Categories ----------
 
 export async function saveCategoryAction(id: string | null, fd: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const name = str(fd, 'name');
   const parsed = categoryFormSchema.safeParse({ name, slug: str(fd, 'slug') || slugify(name), description: str(fd, 'description'), image: str(fd, 'image'), sortOrder: str(fd, 'sortOrder') || 0, seoTitle: opt(fd, 'seoTitle'), seoDesc: opt(fd, 'seoDesc') });
   if (!parsed.success) bounce('/admin/categories', `${parsed.error.issues[0].path.join('.')}: ${parsed.error.issues[0].message}`);
@@ -45,7 +46,7 @@ export async function saveCategoryAction(id: string | null, fd: FormData) {
 }
 
 export async function deleteCategoryAction(id: string) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const count = await prisma.product.count({ where: { categoryId: id } });
   if (count > 0) bounce('/admin/categories', `This category still has ${count} product(s), including archived ones. Move them to another category first.`);
   await prisma.category.delete({ where: { id } });
@@ -60,7 +61,7 @@ const toDate = (v?: string) => (v ? new Date(`${v}T00:00:00+05:30`) : null); // 
 const toEndOfDay = (v?: string) => (v ? new Date(`${v}T23:59:59+05:30`) : null);
 
 export async function saveCouponAction(id: string | null, fd: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const back = id ? `/admin/coupons/${id}` : '/admin/coupons';
   const parsed = couponFormSchema.safeParse({
     code: str(fd, 'code'), description: str(fd, 'description'), kind: str(fd, 'kind'), value: str(fd, 'value'),
@@ -105,7 +106,7 @@ export async function moderateReviewAction(id: string, to: 'APPROVED' | 'REJECTE
 // ---------- Blog ----------
 
 export async function saveBlogAction(id: string | null, fd: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const back = id ? `/admin/blog/${id}` : '/admin/blog/new';
   const title = str(fd, 'title');
   const parsed = blogFormSchema.safeParse({ title, slug: str(fd, 'slug') || slugify(title), excerpt: str(fd, 'excerpt'), body: String(fd.get('body') ?? ''), coverImage: str(fd, 'coverImage'), seoTitle: opt(fd, 'seoTitle'), seoDesc: opt(fd, 'seoDesc'), isPublished: fd.get('isPublished') === 'on' });
@@ -128,7 +129,7 @@ export async function saveBlogAction(id: string | null, fd: FormData) {
 }
 
 export async function deleteBlogAction(id: string) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const p = await prisma.blogPost.delete({ where: { id } }).catch(() => null);
   if (p) {
     await audit(admin.email, 'blog.delete', 'BlogPost', id, { title: p.title });
@@ -145,7 +146,7 @@ export async function deleteBlogAction(id: string) {
  * removed, so later changes to the defaults (store.ts / SERVICEABLE_STATES) still apply to it.
  */
 export async function saveDeliveryZonesAction(fd: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const rows = STATES.map(({ code, name }) => ({
     code, name,
     min: Number(fd.get(`min_${code}`)),
@@ -173,7 +174,7 @@ export async function saveDeliveryZonesAction(fd: FormData) {
 // ---------- Manual UPI ----------
 
 export async function confirmUtrAction(orderId: string) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const r = await confirmManualUpiPayment(orderId);
   await audit(admin.email, 'payment.manual_upi.confirm', 'Order', orderId, { result: r });
   if (r !== 'PAID' && r !== 'ALREADY_PAID') bounce(`/admin/orders/${orderId}`, r === 'UTR_USED' ? 'This UTR is already recorded on another order.' : r === 'NO_UTR' ? 'The customer has not sent a UTR yet.' : 'Could not confirm this payment.');
@@ -182,7 +183,7 @@ export async function confirmUtrAction(orderId: string) {
 }
 
 export async function rejectUtrAction(orderId: string) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const ok = await rejectUtr(orderId);
   await audit(admin.email, 'payment.manual_upi.reject', 'Order', orderId, { ok });
   revalidatePath(`/admin/orders/${orderId}`);
@@ -192,7 +193,7 @@ export async function rejectUtrAction(orderId: string) {
 // ---------- Homepage hero ----------
 
 export async function saveHeroSettingsAction(fd: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const raw = { mode: str(fd, 'mode'), headline: str(fd, 'headline'), subline: str(fd, 'subline'), ctaLabel: str(fd, 'ctaLabel'), ctaHref: str(fd, 'ctaHref'), speedSec: str(fd, 'speedSec') };
   if (raw.ctaHref && cleanHeroLink(raw.ctaHref) === null) bounce('/admin/hero', 'The button link must start with / (a page on this site) or https://.');
   const settings = normalizeHero(raw);
@@ -204,7 +205,7 @@ export async function saveHeroSettingsAction(fd: FormData) {
 
 /** The showcase is edited as a whole: up to 5 rows, in the order given. */
 export async function saveShowcaseAction(fd: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const rows: { productId: string; media: 'MODEL' | 'PHOTO'; model: string }[] = [];
   for (let n = 0; n < MAX_SHOWCASE; n++) {
     const productId = str(fd, `product_${n}`);
@@ -225,7 +226,7 @@ export async function saveShowcaseAction(fd: FormData) {
 }
 
 export async function updateSlideAction(id: string, fd: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const link = cleanHeroLink(str(fd, 'link'));
   if (link === null) bounce('/admin/hero', 'The link must start with / (a page on this site) or https://.');
   const title = str(fd, 'title').slice(0, 80);
@@ -238,7 +239,7 @@ export async function updateSlideAction(id: string, fd: FormData) {
 
 /** Swap this slide with its neighbour (same kind) to change the order. */
 export async function moveSlideAction(id: string, dir: 'up' | 'down') {
-  await requireAdmin();
+  await requireAdmin('MANAGER');
   const cur = await prisma.heroSlide.findUnique({ where: { id } });
   if (cur) {
     const all = await prisma.heroSlide.findMany({ where: { kind: cur.kind }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], select: { id: true } });
@@ -255,7 +256,7 @@ export async function moveSlideAction(id: string, dir: 'up' | 'down') {
 }
 
 export async function deleteSlideAction(id: string) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const s = await prisma.heroSlide.findUnique({ where: { id }, select: { imageId: true } });
   if (s) {
     await prisma.heroSlide.delete({ where: { id } });
@@ -318,8 +319,42 @@ export async function deleteLeadAction(id: string) {
 
 // ---------- Store details and policy terms ----------
 
+/** Quick stock count from the Stock page. A restock from zero wakes the "notify me" list. */
+export async function setStockAction(variantId: string, fd: FormData) {
+  const admin = await requireAdmin('MANAGER');
+  const stock = Number(String(fd.get('stock') ?? '').trim());
+  if (!Number.isInteger(stock) || stock < 0 || stock > 100_000) bounce('/admin/inventory', 'Enter a whole number of pieces (0 or more).');
+  const before = await prisma.variant.findUnique({ where: { id: variantId }, select: { stock: true, sku: true, productId: true } });
+  if (!before) bounce('/admin/inventory', 'Variant not found.');
+  await prisma.variant.update({ where: { id: variantId }, data: { stock } });
+  await audit(admin.email, 'variant.stock', 'Variant', variantId, { sku: before!.sku, from: before!.stock, to: stock });
+  if (stock > 0 && before!.stock <= 0) await notifyBackInStock(before!.productId);
+  revalidatePath('/', 'layout');
+  redirect(`/admin/inventory?saved=1#v-${variantId}`);
+}
+
+/** Bulk price / stock update from a CSV. "Check only" shows the result without saving. */
+export async function importProductsAction(fd: FormData) {
+  const admin = await requireAdmin('MANAGER');
+  const file = fd.get('file');
+  if (!(file instanceof File) || file.size === 0) bounce('/admin/products/import', 'Choose a CSV file.');
+  if ((file as File).size > 2_000_000) bounce('/admin/products/import', 'The file is larger than 2 MB.');
+  const existing = await prisma.variant.findMany({ select: { id: true, sku: true, pricePaise: true, mrpPaise: true, stock: true, shippingPaise: true, packQty: true, productId: true } });
+  const plan = planProductImport(await (file as File).text(), existing);
+  const errors = encodeURIComponent(plan.errors.slice(0, 12).join('\n') + (plan.errors.length > 12 ? `\n…and ${plan.errors.length - 12} more` : ''));
+  if (fd.get('checkOnly') === 'on') redirect(`/admin/products/import?checked=${plan.changes.length}&unchanged=${plan.unchanged}&errors=${errors}`);
+
+  const before = new Map(existing.map((e) => [e.id, e]));
+  await prisma.$transaction(plan.changes.map((c) => prisma.variant.update({ where: { id: c.id }, data: c.data })));
+  for (const c of plan.changes) await audit(admin.email, 'variant.import', 'Variant', c.id, { sku: c.sku, before: Object.fromEntries(Object.keys(c.data).map((k) => [k, before.get(c.id)![k as keyof ExistingVariant]])), after: c.data });
+  const restocked = new Set(plan.changes.filter((c) => (c.data.stock ?? 0) > 0 && before.get(c.id)!.stock <= 0).map((c) => before.get(c.id)!.productId));
+  for (const pid of restocked) await notifyBackInStock(pid);
+  revalidatePath('/', 'layout');
+  redirect(`/admin/products/import?applied=${plan.changes.length}&unchanged=${plan.unchanged}&errors=${errors}`);
+}
+
 export async function saveStoreInfoAction(fd: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('OWNER');
   const info = normalizeStoreInfo(Object.fromEntries(fd.entries()));
   for (const k of ['instagram', 'facebook', 'youtube', 'pinterest'] as const) {
     if (str(fd, k) && !info[k]) bounce('/admin/store', `${k}: use a full https:// link.`);
@@ -333,7 +368,7 @@ export async function saveStoreInfoAction(fd: FormData) {
 // ---------- Product gallery ----------
 
 export async function moveProductImageAction(productId: string, url: string, dir: 'up' | 'down') {
-  await requireAdmin();
+  await requireAdmin('MANAGER');
   const p = await prisma.product.findUnique({ where: { id: productId }, select: { images: true } });
   if (p) {
     const images = [...p.images];
@@ -349,7 +384,7 @@ export async function moveProductImageAction(productId: string, url: string, dir
 }
 
 export async function removeProductImageAction(productId: string, url: string) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin('MANAGER');
   const p = await prisma.product.findUnique({ where: { id: productId }, select: { images: true } });
   if (p) {
     await prisma.product.update({ where: { id: productId }, data: { images: p.images.filter((u) => u !== url) } });
@@ -366,7 +401,7 @@ export async function removeProductImageAction(productId: string, url: string) {
 }
 
 export async function saveImageAltAction(productId: string, imageId: string, fd: FormData) {
-  await requireAdmin();
+  await requireAdmin('MANAGER');
   const type = str(fd, 'imageType');
   await prisma.siteImage.updateMany({ where: { id: imageId }, data: { alt: str(fd, 'alt').slice(0, 120), imageType: (IMAGE_TYPES as readonly string[]).includes(type) ? type : '' } });
   revalidatePath('/', 'layout');

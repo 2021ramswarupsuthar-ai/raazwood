@@ -5,7 +5,7 @@ import BlogForm from '@/components/BlogForm';
 import { saveBlogAction } from '../../manage-actions';
 
 export default async function NewPost({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  await requireAdmin();
+  await requireAdmin('MANAGER');
   const { error } = await searchParams;
   return (
     <div className="max-w-4xl">

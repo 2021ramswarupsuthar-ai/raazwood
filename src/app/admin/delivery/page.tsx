@@ -6,7 +6,7 @@ import { SOUTH_STATES } from '@/config/store';
 import { saveDeliveryZonesAction } from '../manage-actions';
 
 export default async function Delivery({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
-  await requireAdmin();
+  await requireAdmin('MANAGER');
   const { error, saved } = await searchParams;
   const zones = await getAllZones(STATES.map((s) => s.code));
   const south = new Set<string>(SOUTH_STATES);

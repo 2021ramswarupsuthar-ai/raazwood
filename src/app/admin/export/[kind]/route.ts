@@ -1,6 +1,6 @@
-import { cookies } from 'next/headers';
 import { prisma } from '@/server/db';
-import { ADMIN_COOKIE, verifyAdminToken } from '@/lib/auth-token';
+import { adminFromRequest } from '@/server/admin-auth';
+import { HSN_HEADER, hsnSummary } from '@/lib/gst-report';
 import { toCsv, type Cell } from '@/lib/csv';
 import { audit } from '@/server/audit';
 import { abs } from '@/lib/seo';
@@ -12,7 +12,8 @@ const istDate = (d: string, end: boolean) => new Date(`${d}T${end ? '23:59:59.99
 
 /** README §3.2 "CSV export (orders, products)" plus customers. GET /admin/export/orders?from=YYYY-MM-DD&to=YYYY-MM-DD */
 export async function GET(req: Request, ctx: { params: Promise<{ kind: string }> }) {
-  const session = await verifyAdminToken((await cookies()).get(ADMIN_COOKIE)?.value);
+  // exports hold customer details and money figures: managers and owners only (role read fresh from the database)
+  const session = await adminFromRequest('MANAGER');
   if (!session) return new Response('Unauthorized', { status: 401 });
   const { kind } = await ctx.params;
   const url = new URL(req.url);
@@ -34,6 +35,16 @@ export async function GET(req: Request, ctx: { params: Promise<{ kind: string }>
       rupees(o.goodsTotalPaise), o.couponCode, rupees(o.discountPaise), rupees(o.shippingPaise), rupees(o.totalPaise), rupees(o.taxablePaise), rupees(o.cgstPaise), rupees(o.sgstPaise), rupees(o.igstPaise),
       o.paidAt, o.razorpayPaymentId, o.upiUtr,
     ]);
+  } else if (kind === 'gst' || kind === 'gst-hsn') {
+    // sales that have an invoice (paid), by invoice date; refunds are shown beside them so credit notes can be raised
+    const orders = await prisma.order.findMany({ where: { invoiceNo: { not: null }, ...(Object.keys(range).length ? { invoiceDate: range } : {}) }, include: { items: true }, orderBy: { invoiceDate: 'asc' }, take: 20_000 });
+    if (kind === 'gst-hsn') {
+      header = HSN_HEADER;
+      rows = hsnSummary(orders.filter((o) => o.status !== 'CANCELLED').map((o) => ({ taxKind: o.taxKind as 'INTRA' | 'INTER', items: o.items })));
+    } else {
+      header = ['invoice_no', 'invoice_date', 'order_ref', 'status', 'customer', 'state', 'supply', 'taxable', 'cgst', 'sgst', 'igst', 'invoice_total', 'refunded', 'refund_ref'];
+      rows = orders.map((o) => [o.invoiceNo, o.invoiceDate, o.publicId, o.status, o.customerName, o.stateCode, o.taxKind === 'INTRA' ? 'Intra-state' : 'Inter-state', rupees(o.taxablePaise), rupees(o.cgstPaise), rupees(o.sgstPaise), rupees(o.igstPaise), rupees(o.totalPaise), rupees(o.refundedPaise), o.refundRef]);
+    }
   } else if (kind === 'products') {
     const variants = await prisma.variant.findMany({ include: { product: { include: { category: true } } }, orderBy: [{ product: { name: 'asc' } }, { pricePaise: 'asc' }] });
     header = ['product', 'slug', 'category', 'sku', 'variant', 'pack_qty', 'mrp', 'price_incl_gst', 'stock', 'delivery_per_unit', 'hsn', 'gst_rate', 'active', 'archived', 'featured'];

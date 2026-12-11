@@ -100,6 +100,19 @@ Brand assets in `public/brand` were cut from the supplied PNG logos. A true vect
 
 ---
 
+## Sprint 7, batch 3 as built (admin and operations)
+
+- **Staff roles:** `AdminUser.role` = OWNER / MANAGER / SUPPORT. Existing accounts became OWNER. Owners add, re-role, reset the password of and remove people at **Admin > Staff**; the last owner cannot be removed or demoted, and nobody can change their own role. The role is read from the database on every page and action (`requireAdmin('MANAGER')`), so demoting or removing someone takes effect at once. SUPPORT: orders, tracking, claims, enquiries, reviews, customers. MANAGER adds products, stock, prices, coupons, hero, blog, delivery, payments, refunds and all CSV exports/imports. OWNER adds store details, staff and the audit log. The menu hides what a role cannot open; the server still refuses it.
+- **Courier tracking:** courier, number and https link on the order page; "Save and mark shipped" moves a processing order to shipped, and the shipped SMS/WhatsApp/email carries the tracking. The customer sees it on their order page. Fields: `courierName`, `trackingNo`, `trackingUrl`, `shippedAt`.
+- **Refund record:** Manager+ writes down a refund (amount, bank/UPI/Razorpay reference, note) after paying it elsewhere; partial refunds add up, a full refund marks the order Refunded and informs the customer. Money is still moved outside this site. Fields: `refundedPaise`, `refundedAt`, `refundRef`, `refundNote`.
+- **Stock page** (`/admin/inventory`): every variant with 30-day sales and days of cover, quick edit, filter for out/low. A restock from zero wakes the "notify me" list. A daily low-stock message goes to `OWNER_NOTIFY_EMAIL` (it runs inside the existing payment-reminders cron, so the free Vercel plan's two-job limit is not exceeded). Low means 3 pieces or fewer (`src/lib/stock.ts`).
+- **Dashboard:** sales by category, top states, buyers and repeat buyers, refunds in the last 30 days (Manager+).
+- **GST reports:** Payments page > invoice-wise CSV (taxable, CGST, SGST, IGST, refunded) and HSN-wise summary, by invoice date.
+- **Import:** Products > "Import prices / stock" updates existing variants by SKU from the Export CSV. "Check only" is ticked by default; bad rows are listed and skipped; every change is audited. It cannot create products or touch names and descriptions.
+- **Database:** migration `sprint7_batch3`.
+
+---
+
 ## Sprint 7, batch 2 as built (trust and engagement)
 
 - **Review photos:** up to 3 photos per review, with a consent tick ("show these photos with my first name and city"). Stored in `Attachment.reviewId`; served publicly by `/review-photo/[id]` **only** when the review is approved and consent was given. Claim and enquiry photos stay admin-only. Admin > Reviews shows the photos before you approve.

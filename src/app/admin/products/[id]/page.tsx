@@ -28,7 +28,7 @@ function VariantForm({ productId, v, submit, images }: { productId: string; v?: 
 }
 
 export default async function EditProduct({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string }> }) {
-  await requireAdmin();
+  await requireAdmin('MANAGER');
   const { id } = await params;
   const { error, saved } = await searchParams;
   const [p, categories, others, waiting] = await Promise.all([

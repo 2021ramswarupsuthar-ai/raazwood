@@ -177,6 +177,16 @@ model Order {
 
   deliveredAt    DateTime?
   reminderSentAt DateTime? // one "complete your payment" reminder per unpaid order
+  // dispatch (Sprint 7 batch 3): shown to the customer and in the "shipped" message
+  courierName    String          @default("")
+  trackingNo     String          @default("")
+  trackingUrl    String          @default("")
+  shippedAt      DateTime?
+  // refunds are paid from the bank / UPI app / Razorpay dashboard; this records what was returned and how
+  refundedPaise  Int             @default(0)
+  refundedAt     DateTime?
+  refundRef      String          @default("")
+  refundNote     String          @default("")
   estMinDays     Int?
   estMaxDays     Int?
   tickets        SupportTicket[]
@@ -222,11 +232,19 @@ model Payment {
   @@index([orderId])
 }
 
+// OWNER: everything. MANAGER: catalogue, prices, coupons, payments, refunds, exports. SUPPORT: orders, claims, enquiries, reviews.
+enum AdminRole {
+  OWNER
+  MANAGER
+  SUPPORT
+}
+
 model AdminUser {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String    @id @default(cuid())
+  email        String    @unique
   passwordHash String
-  createdAt    DateTime @default(now())
+  role         AdminRole @default(OWNER) // existing accounts keep full access
+  createdAt    DateTime  @default(now())
 }
 
 // Sequence counters (e.g. invoice numbers per financial year).

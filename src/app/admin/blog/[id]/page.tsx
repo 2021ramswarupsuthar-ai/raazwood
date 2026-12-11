@@ -7,7 +7,7 @@ import BlogForm from '@/components/BlogForm';
 import { deleteBlogAction, saveBlogAction } from '../../manage-actions';
 
 export default async function EditPost({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string }> }) {
-  await requireAdmin();
+  await requireAdmin('MANAGER');
   const [{ id }, { error, saved }] = await Promise.all([params, searchParams]);
   const p = await prisma.blogPost.findUnique({ where: { id } });
   if (!p) notFound();

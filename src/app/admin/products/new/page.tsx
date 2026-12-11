@@ -4,7 +4,7 @@ import ProductForm from '@/components/ProductForm';
 import { createProductAction } from '../../actions';
 
 export default async function NewProduct({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  await requireAdmin();
+  await requireAdmin('MANAGER');
   const { error } = await searchParams;
   const [categories, others] = await Promise.all([
     prisma.category.findMany({ orderBy: { sortOrder: 'asc' } }),

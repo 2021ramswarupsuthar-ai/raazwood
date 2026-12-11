@@ -3,7 +3,7 @@ import { requireAdmin } from '@/server/admin-auth';
 import { prisma } from '@/server/db';
 
 export default async function BlogAdmin() {
-  await requireAdmin();
+  await requireAdmin('MANAGER');
   const posts = await prisma.blogPost.findMany({ orderBy: { updatedAt: 'desc' } });
   return (
     <div className="max-w-4xl">

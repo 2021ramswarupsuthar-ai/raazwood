@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { sendPaymentReminders } from '@/server/notify';
+import { sendLowStockDigest, sendPaymentReminders } from '@/server/notify';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,5 +8,7 @@ export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const sent = await sendPaymentReminders();
-  return NextResponse.json({ ok: true, sent });
+  // the daily low-stock message rides on the same call (the free Vercel plan allows only two scheduled jobs)
+  const lowStock = await sendLowStockDigest();
+  return NextResponse.json({ ok: true, sent, lowStock });
 }

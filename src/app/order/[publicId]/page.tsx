@@ -60,6 +60,10 @@ export default async function OrderPage({ params }: { params: Promise<{ publicId
           <div><dt className="text-ink/70">Order reference</dt><dd className="break-all font-mono font-semibold">{o.publicId}</dd></div>
           {o.estMinDays && o.estMaxDays && status !== 'DELIVERED' && <div><dt className="text-ink/70">Estimated delivery</dt><dd className="font-semibold">{o.estMinDays}-{o.estMaxDays} days from payment (indicative)</dd></div>}
           <div><dt className="text-ink/70">Status</dt><dd className="font-semibold">{STATUS_LABEL[status]}{pending && o.utrSubmittedAt ? ' (UTR received)' : ''}</dd></div>
+          {o.courierName && (
+            <div><dt className="text-ink/70">Courier</dt><dd className="font-semibold">{o.courierName}{o.trackingNo ? ` · ${o.trackingNo}` : ''}{o.trackingUrl && <> · <a href={o.trackingUrl} target="_blank" rel="noopener noreferrer" className="text-brand-dark underline">Track shipment</a></>}</dd></div>
+          )}
+          {o.refundedPaise > 0 && <div><dt className="text-ink/70">Refunded</dt><dd className="font-semibold">{formatINR(o.refundedPaise)}{o.refundedAt ? ` on ${o.refundedAt.toLocaleDateString('en-IN')}` : ''}</dd></div>}
           {o.invoiceNo && <div><dt className="text-ink/70">Invoice</dt><dd className="font-semibold">{o.invoiceNo}</dd></div>}
           <div><dt className="text-ink/70">Deliver to</dt><dd>{o.customerName}, {o.addressLine1}{o.addressLine2 ? `, ${o.addressLine2}` : ''}, {o.city}, {stateByCode(o.stateCode)?.name} {o.pincode}</dd></div>
         </dl>

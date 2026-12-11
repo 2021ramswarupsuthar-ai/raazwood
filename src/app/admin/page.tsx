@@ -5,18 +5,29 @@ import { formatINR } from '@/lib/money';
 import StatusBadge from '@/components/StatusBadge';
 import SalesChart, { type Day } from '@/components/SalesChart';
 import { Icon } from '@/components/AdminNav';
+import { roleAtLeast } from '@/lib/roles';
+import { stateByCode } from '@/config/states';
 
 const PAID = ['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'] as const;
 const IST = 5.5 * 3_600_000;
 const istKey = (d: Date) => new Date(d.getTime() + IST).toISOString().slice(0, 10);
 
-export default async function Dashboard() {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
   const admin = await requireAdmin();
+  const { denied } = await searchParams;
+  const money = roleAtLeast(admin.role, 'MANAGER'); // sales figures are for managers and owners
   const now = Date.now();
   const since30 = new Date(now - 30 * 86_400_000);
   const since60 = new Date(now - 60 * 86_400_000);
   const since14 = new Date(now - 14 * 86_400_000);
 
+  const [byCategory, byState, refunds, buyers, repeatBuyers] = money ? await Promise.all([
+    prisma.$queryRaw<{ name: string; paise: bigint; qty: bigint }[]>`SELECT c."name", SUM(i."lineTotalPaise" - i."discountPaise")::bigint AS paise, SUM(i."qty")::bigint AS qty FROM "OrderItem" i JOIN "Order" o ON o."id" = i."orderId" JOIN "Variant" v ON v."id" = i."variantId" JOIN "Product" p ON p."id" = v."productId" JOIN "Category" c ON c."id" = p."categoryId" WHERE o."status" IN ('PAID','PROCESSING','SHIPPED','DELIVERED') AND o."paidAt" >= ${since30} GROUP BY c."name" ORDER BY paise DESC LIMIT 6`,
+    prisma.order.groupBy({ by: ['stateCode'], where: { status: { in: [...PAID] }, paidAt: { gte: since30 } }, _sum: { totalPaise: true }, _count: true, orderBy: { _sum: { totalPaise: 'desc' } }, take: 5 }),
+    prisma.order.aggregate({ where: { refundedAt: { gte: since30 } }, _sum: { refundedPaise: true }, _count: true }),
+    prisma.order.findMany({ where: { status: { in: [...PAID] }, paidAt: { gte: since30 } }, select: { phone: true }, distinct: ['phone'] }),
+    prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*)::bigint AS n FROM (SELECT "phone" FROM "Order" WHERE "status" IN ('PAID','PROCESSING','SHIPPED','DELIVERED') GROUP BY "phone" HAVING COUNT(*) > 1 AND MAX("paidAt") >= ${since30}) t`,
+  ]) : [[], [], null, [], [{ n: BigInt(0) }]];
   const [cur, prev, pending, toShip, utr, reviews, recent, low, paid14, top] = await Promise.all([
     prisma.order.aggregate({ where: { status: { in: [...PAID] }, paidAt: { gte: since30 } }, _sum: { totalPaise: true }, _count: true }),
     prisma.order.aggregate({ where: { status: { in: [...PAID] }, paidAt: { gte: since60, lt: since30 } }, _sum: { totalPaise: true }, _count: true }),
@@ -58,7 +69,7 @@ export default async function Dashboard() {
     utr > 0 && { href: '/admin/orders?utr=1', text: `${utr} UPI payment${utr > 1 ? 's' : ''} to verify`, tone: 'amber' },
     toShip > 0 && { href: '/admin/orders?status=PAID', text: `${toShip} order${toShip > 1 ? 's' : ''} to pack or ship`, tone: 'sky' },
     reviews > 0 && { href: '/admin/reviews', text: `${reviews} review${reviews > 1 ? 's' : ''} waiting for approval`, tone: 'stone' },
-    low.length > 0 && { href: '/admin/products', text: `${low.length} variant${low.length > 1 ? 's' : ''} low on stock`, tone: 'rose' },
+    low.length > 0 && { href: money ? '/admin/inventory?show=attention' : '/admin/orders', text: `${low.length} variant${low.length > 1 ? 's' : ''} low on stock`, tone: 'rose' },
   ].filter(Boolean) as { href: string; text: string; tone: string }[];
   const TONE: Record<string, string> = { amber: 'bg-amber-50 text-amber-900 ring-amber-200', sky: 'bg-sky-50 text-sky-900 ring-sky-200', stone: 'bg-white text-ink ring-line', rose: 'bg-rose-50 text-rose-900 ring-rose-200' };
 
@@ -68,6 +79,8 @@ export default async function Dashboard() {
         <div><h1 className="font-display">Dashboard</h1><p className="mt-0.5 text-sm text-ink/70">Welcome back, {admin.email}. Figures are for the last 30 days.</p></div>
         <div className="flex gap-2"><Link href="/admin/products/new" className="btn btn-primary">Add product</Link><Link href="/admin/orders" className="btn btn-ghost">All orders</Link></div>
       </div>
+
+      {denied && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="alert">Your login does not have access to that page. Ask the owner if you need it.</p>}
 
       {todo.length > 0 && (
         <ul className="mt-5 flex flex-wrap gap-2" aria-label="Needs your attention">
@@ -96,6 +109,35 @@ export default async function Dashboard() {
           )}
         </section>
       </div>
+
+      {money && (
+        <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="More figures, last 30 days">
+          <section className="rounded-2xl bg-white p-5 shadow-card ring-1 ring-line/70" aria-labelledby="cat-h">
+            <h2 id="cat-h" className="text-base">Sales by category</h2>
+            {byCategory.length === 0 ? <p className="mt-3 text-sm text-ink/70">No paid orders yet.</p> : (
+              <ul className="mt-3 space-y-2.5 text-sm">{byCategory.map((c) => { const top1 = Number(byCategory[0].paise) || 1; return (
+                <li key={c.name}><div className="flex justify-between gap-2"><span className="truncate">{c.name}</span><span className="font-medium">{formatINR(Number(c.paise))}</span></div><div className="mt-1 h-1.5 rounded-full bg-bone"><div className="h-1.5 rounded-full bg-brand" style={{ width: `${Math.max(4, Math.round((Number(c.paise) / top1) * 100))}%` }} /></div></li>
+              ); })}</ul>
+            )}
+          </section>
+          <section className="rounded-2xl bg-white p-5 shadow-card ring-1 ring-line/70" aria-labelledby="st-h">
+            <h2 id="st-h" className="text-base">Top states</h2>
+            {byState.length === 0 ? <p className="mt-3 text-sm text-ink/70">No paid orders yet.</p> : (
+              <ul className="mt-3 divide-y divide-line text-sm">{byState.map((s) => <li key={s.stateCode} className="flex justify-between py-2"><span>{stateByCode(s.stateCode)?.name ?? s.stateCode} <span className="text-ink/65">· {s._count} orders</span></span><span className="font-medium">{formatINR(s._sum.totalPaise ?? 0)}</span></li>)}</ul>
+            )}
+          </section>
+          <section className="rounded-2xl bg-white p-5 shadow-card ring-1 ring-line/70" aria-labelledby="cust-h">
+            <h2 id="cust-h" className="text-base">Customers</h2>
+            <p className="mt-3 text-2xl font-semibold">{buyers.length}</p><p className="text-sm text-ink/70">people bought</p>
+            <p className="mt-3 text-2xl font-semibold">{Number(repeatBuyers[0]?.n ?? 0)}</p><p className="text-sm text-ink/70">of them have ordered more than once</p>
+          </section>
+          <section className="rounded-2xl bg-white p-5 shadow-card ring-1 ring-line/70" aria-labelledby="ref-h">
+            <h2 id="ref-h" className="text-base">Refunds</h2>
+            <p className="mt-3 text-2xl font-semibold">{formatINR(refunds?._sum.refundedPaise ?? 0)}</p><p className="text-sm text-ink/70">{refunds?._count ?? 0} refunded order{refunds?._count === 1 ? '' : 's'}</p>
+            {sales > 0 && <p className="mt-2 text-xs text-ink/65">{(((refunds?._sum.refundedPaise ?? 0) / sales) * 100).toFixed(1)}% of sales</p>}
+          </section>
+        </div>
+      )}
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_340px]">
         <section className="overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-line/70" aria-labelledby="rec-h">

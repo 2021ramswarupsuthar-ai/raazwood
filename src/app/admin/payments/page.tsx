@@ -11,7 +11,7 @@ const todayIst = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slic
 
 /** README §6 "Daily reconciliation report": what Razorpay / UPI says vs what our orders say, for one day. */
 export default async function Payments({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  await requireAdmin();
+  await requireAdmin('MANAGER');
   const { date } = await searchParams;
   const day = /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ? date! : todayIst();
   const { from, to } = dayRange(day);
@@ -68,6 +68,16 @@ export default async function Payments({ searchParams }: { searchParams: Promise
           </tbody>
         </table>
       </div>
+      <section className="mt-8 rounded-2xl bg-white p-5 ring-1 ring-line/70" aria-labelledby="gst-h">
+        <h2 id="gst-h" className="font-display text-2xl font-semibold">GST reports for your accountant</h2>
+        <p className="mt-1 text-sm text-ink/70">Invoice-wise sales with CGST, SGST and IGST, and an HSN-wise summary. Pick the dates (by invoice date) and download. Opens in Excel.</p>
+        <form action="/admin/export/gst" method="get" className="mt-3 flex flex-wrap items-end gap-3 text-sm">
+          <div><label className="label" htmlFor="gf">From</label><input id="gf" name="from" type="date" className="field" /></div>
+          <div><label className="label" htmlFor="gt">To</label><input id="gt" name="to" type="date" className="field" /></div>
+          <button className="btn btn-primary">Invoice-wise (CSV)</button>
+          <button formAction="/admin/export/gst-hsn" className="btn btn-ghost">HSN summary (CSV)</button>
+        </form>
+      </section>
       <p className="mt-6 text-sm"><DownloadLink href={`/admin/export/orders?from=${day}&to=${day}`} className="text-brand-dark underline">Download this day&apos;s orders (CSV)</DownloadLink></p>
     </div>
   );

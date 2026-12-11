@@ -20,7 +20,7 @@ function CategoryFields({ c = {} }: { c?: C }) {
 }
 
 export default async function Categories({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
-  await requireAdmin();
+  await requireAdmin('MANAGER');
   const { error, saved } = await searchParams;
   const cats = await prisma.category.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], include: { _count: { select: { products: true } } } });
   return (

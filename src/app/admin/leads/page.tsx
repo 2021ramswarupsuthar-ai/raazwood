@@ -6,7 +6,8 @@ import { DownloadLink } from '@/components/AdminUi';
 const STATUSES = ['NEW', 'CONTACTED', 'QUOTED', 'WON', 'LOST'] as const;
 
 export default async function Leads({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  await requireAdmin();
+  const me = await requireAdmin();
+  const canExport = me.role !== 'SUPPORT';
   const { status } = await searchParams;
   const f = STATUSES.find((s) => s === status);
   const [rows, subscribers] = await Promise.all([
@@ -17,7 +18,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<{ 
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>Enquiries</h1>
-        <DownloadLink href="/admin/export/subscribers">Newsletter subscribers ({subscribers}) CSV</DownloadLink>
+        {canExport && <DownloadLink href="/admin/export/subscribers">Newsletter subscribers ({subscribers}) CSV</DownloadLink>}
       </div>
       <nav className="mt-4 flex flex-wrap gap-2 text-sm">
         <Link href="/admin/leads" className={`rounded-full border px-3 py-1 ${!f ? 'border-walnut bg-walnut text-white' : 'border-line bg-white'}`}>All</Link>

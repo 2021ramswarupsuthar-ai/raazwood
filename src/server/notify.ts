@@ -6,6 +6,7 @@ import { STATUS_LABEL, type Status } from '@/lib/order-status';
 import { abs } from '@/lib/seo';
 import { STORE } from '@/config/store';
 import { TICKET_STATUS_LABEL } from '@/lib/support';
+import { LOW_STOCK, lowStockDigest } from '@/lib/stock';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -29,7 +30,8 @@ export async function notifyOrderStatus(orderId: string, status: Status): Promis
     if (!o) return;
     const ref = o.publicId.slice(0, 10);
     const eta = status === 'PAID' && o.estMinDays && o.estMaxDays ? ` Estimated delivery: ${o.estMinDays}-${o.estMaxDays} days (indicative).` : '';
-    const text = make(ref) + eta;
+    const track = status === 'SHIPPED' && o.courierName ? ` Courier: ${o.courierName}${o.trackingNo ? `, tracking no. ${o.trackingNo}` : ''}${o.trackingUrl ? ` (${o.trackingUrl})` : ''}.` : '';
+    const text = make(ref) + eta + track;
     const link = abs(`/order/${o.publicId}`);
     const jobs: Promise<unknown>[] = [
       sendFlowSms(o.phone, { name: o.customerName.split(' ')[0], order: ref, status: STATUS_LABEL[status] }, `${text} Track: ${link}`),
@@ -52,6 +54,20 @@ ${o.discountPaise ? `<tr><td>Coupon ${esc(o.couponCode ?? '')}</td><td align="ri
   } catch (e) {
     console.error('notifyOrderStatus failed', e);
   }
+}
+
+/** Once a day: tell the owner which sellable variants are out or nearly out. Made-to-order products are skipped. Returns how many. */
+export async function sendLowStockDigest(): Promise<number> {
+  const variants = await prisma.variant.findMany({
+    where: { stock: { lte: LOW_STOCK }, product: { isActive: true, deletedAt: null, fulfilmentType: 'READY_TO_SHIP' } },
+    select: { sku: true, label: true, stock: true, product: { select: { name: true } } },
+    orderBy: { stock: 'asc' },
+    take: 100,
+  });
+  const text = lowStockDigest(variants.map((v) => ({ name: v.product.name, label: v.label, sku: v.sku, stock: v.stock })));
+  if (!text) return 0;
+  await notifyOwner(`Stock alert: ${variants.length} variant${variants.length > 1 ? 's need' : ' needs'} attention`, `${text}\n\nUpdate stock: ${abs('/admin/inventory')}`);
+  return variants.length;
 }
 
 /** Tell the shop owner about new enquiries and claims (email and/or WhatsApp-capable SMS, if configured). */

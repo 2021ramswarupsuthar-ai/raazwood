@@ -9,7 +9,8 @@ import StatusBadge from '@/components/StatusBadge';
 const FILTERS: (Status | 'ALL')[] = ['ALL', 'PENDING_PAYMENT', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'EXPIRED', 'REFUNDED'];
 
 export default async function Orders({ searchParams }: { searchParams: Promise<{ status?: string; utr?: string; q?: string }> }) {
-  await requireAdmin();
+  const me = await requireAdmin();
+  const canExport = me.role !== 'SUPPORT';
   const { status, utr, q } = await searchParams;
   const f = FILTERS.includes(status as Status) && status !== 'ALL' ? (status as Status) : undefined;
   const term = q?.trim().slice(0, 60);
@@ -26,7 +27,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-display text-4xl font-semibold">Orders</h1>
-        <DownloadLink href="/admin/export/orders">Export all orders (CSV)</DownloadLink>
+        {canExport && <DownloadLink href="/admin/export/orders">Export all orders (CSV)</DownloadLink>}
       </div>
       <form className="mt-4 flex gap-2" action="/admin/orders"><input name="q" defaultValue={term} placeholder="Order ref, phone, name or invoice no." className="field max-w-sm" /><button className="btn btn-primary">Search</button></form>
       <nav aria-label="Status filter" className="mt-4 flex flex-wrap gap-2 text-sm">

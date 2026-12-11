@@ -7,7 +7,7 @@ import { saveTrendingAction } from '../actions';
 import { getTrendingSearches } from '@/server/catalog';
 
 export default async function StoreDetails({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
-  await requireAdmin();
+  await requireAdmin('OWNER');
   const { error, saved } = await searchParams;
   const row = await prisma.siteSetting.findUnique({ where: { key: 'store' } });
   const i = normalizeStoreInfo(row?.value);
