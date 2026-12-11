@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { gaItem, rupees, track } from '@/lib/analytics';
 
 export type CartLine = {
   variantId: string;
@@ -57,6 +58,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [lines, ready]);
 
   const add = useCallback<CartCtx['add']>((line, qty = 1, opts) => {
+    track('add_to_cart', { value: rupees(line.pricePaise * qty), items: [gaItem({ ...line, qty })] });
     setLines((prev) => {
       const i = prev.findIndex((l) => l.variantId === line.variantId);
       if (i === -1) return [...prev, { ...line, qty: Math.min(qty, 20) }];

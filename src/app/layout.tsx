@@ -10,6 +10,7 @@ import ChromeGate from '@/components/ChromeGate';
 import AnnouncementBar from '@/components/AnnouncementBar';
 import FloatingWhatsApp from '@/components/FloatingWhatsApp';
 import MiniCart from '@/components/MiniCart';
+import ServiceWorker from '@/components/ServiceWorker';
 import { CartProvider } from '@/components/cart';
 import { SITE_URL, organizationJsonLd } from '@/lib/seo';
 import { STORE } from '@/config/store';
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </ChromeGate>
         </CartProvider>
         <JsonLd data={organizationJsonLd()} />
+        <ServiceWorker />
       </body>
     </html>
   );

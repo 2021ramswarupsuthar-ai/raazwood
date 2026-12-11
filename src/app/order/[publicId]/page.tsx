@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import QRCode from 'qrcode';
 import OrderPoller from '@/components/OrderPoller';
+import TrackOnMount from '@/components/TrackOnMount';
+import { gaItem } from '@/lib/analytics';
 import ManualUpiPay from '@/components/ManualUpiPay';
 import { getOrderByPublicId } from '@/server/orders';
 import { prisma } from '@/server/db';
@@ -43,6 +45,7 @@ export default async function OrderPage({ params }: { params: Promise<{ publicId
   return (
     <div className="container-x max-w-3xl py-12">
       {pending && !manual && <OrderPoller publicId={o.publicId} />}
+      {paid && <TrackOnMount event="purchase" once={`purchase_${o.publicId}`} params={{ transaction_id: o.publicId, value: o.totalPaise / 100, shipping: o.shippingPaise / 100, tax: (o.cgstPaise + o.sgstPaise + o.igstPaise) / 100, coupon: o.couponCode ?? undefined, items: o.items.map((i) => gaItem({ variantId: i.variantId, name: i.productName, label: i.variantLabel, pricePaise: i.unitPricePaise, qty: i.qty })) }} />}
       <p className="eyebrow">Order</p>
       <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{heading}</h1>
       <p className="mt-3 text-ink/70">

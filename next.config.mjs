@@ -18,7 +18,13 @@ const nextConfig = {
     ],
   },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // the service worker must always be re-checked, or a fixed version would never reach phones
+      { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, max-age=0' }, { key: 'Service-Worker-Allowed', value: '/' }] },
+      // our own fixed pictures never change under the same name: let browsers keep them for a month
+      { source: '/:dir(renders|brand)/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=86400' }] },
+    ];
   },
 };
 

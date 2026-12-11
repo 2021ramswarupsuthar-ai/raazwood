@@ -5,6 +5,7 @@ import ProductTop from '@/components/ProductTop';
 import PincodeChecker from '@/components/PincodeChecker';
 import ProductCard from '@/components/ProductCard';
 import JsonLd from '@/components/JsonLd';
+import TrackOnMount from '@/components/TrackOnMount';
 import WishlistButton from '@/components/WishlistButton';
 import ReviewForm from '@/components/ReviewForm';
 import Stars from '@/components/Stars';
@@ -82,6 +83,7 @@ export default async function ProductPage({ params }: { params: P }) {
           rating: { average: rv.average, count: rv.count, reviews: rv.reviews.map((r) => ({ author: r.authorName, rating: r.rating, title: r.title, body: r.body, date: r.createdAt })) },
         })}
       />
+      <TrackOnMount event="view_item" params={{ value: Math.min(...prices) / 100, items: [{ item_id: p.slug, item_name: p.name, item_category: p.category.name, price: Math.min(...prices) / 100, quantity: 1 }] }} />
       <JsonLd data={breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: p.category.name, path: `/c/${p.category.slug}` }, { name: p.name, path: `/product/${p.slug}` }])} />
       <nav aria-label="Breadcrumb" className="text-sm text-ink/70"><Link href="/" className="hover:text-brand-dark">Home</Link> / <Link href={`/c/${p.category.slug}`} className="hover:text-brand-dark">{p.category.name}</Link> / <span aria-current="page">{p.name}</span></nav>
 

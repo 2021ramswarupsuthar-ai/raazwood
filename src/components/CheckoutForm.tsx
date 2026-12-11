@@ -6,6 +6,7 @@ import { useCart } from './cart';
 import { formatINR } from '@/lib/money';
 import { STATES } from '@/config/states';
 import { guessStateFromPincode, isValidPincode } from '@/lib/pincode';
+import { gaItem, rupees, track } from '@/lib/analytics';
 
 type Quote = {
   serviceable: boolean; goodsTotalPaise: number; discountPaise: number; shippingPaise: number; totalPaise: number; taxKind: 'INTRA' | 'INTER'; taxPaise: number; minDays: number; maxDays: number; productionMaxDays?: number;
@@ -51,6 +52,14 @@ export default function CheckoutForm() {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<RzpPending | null>(null);
   const reqId = useRef(0);
+
+  // analytics: the visitor reached checkout with something in the cart (once per visit to this page)
+  const began = useRef(false);
+  useEffect(() => {
+    if (!ready || began.current || lines.length === 0) return;
+    began.current = true;
+    track('begin_checkout', { value: rupees(lines.reduce((s, l) => s + l.pricePaise * l.qty, 0)), items: lines.map(gaItem) });
+  }, [ready, lines]);
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
 

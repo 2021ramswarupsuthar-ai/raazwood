@@ -100,6 +100,18 @@ Brand assets in `public/brand` were cut from the supplied PNG logos. A true vect
 
 ---
 
+## Sprint 7, batch 4 as built (quality and go-live)
+
+- **GA4 e-commerce events:** `view_item`, `add_to_cart`, `begin_checkout`, `purchase` (once per order per browser). They go out only after the visitor accepts analytics cookies and `NEXT_PUBLIC_GA_ID` is set (`src/lib/analytics.ts`, `TrackOnMount`).
+- **Google Merchant Center feed:** `/feed/google` (one item per variant, sale price from MRP, availability from stock; products without a photo are left out). Use it as a scheduled fetch.
+- **PWA:** `/manifest.webmanifest`, an offline page and a small service worker (`public/sw.js`) that only shows the offline page when a page cannot load. It never stores prices, carts or accounts. Registered in production only.
+- **Site check:** `npm run check:site` crawls the sitemap and internal links of a running site (`BASE_URL=...`) and fails on broken links or leftover placeholder text (SAMPLE, lorem ipsum, TODO, placeholder phone/email/GSTIN, `undefined`/`NaN`). On a local database with the demo products it correctly reports the SAMPLE names.
+- **Go-live check:** `npm run check:golive` lists missing or sample production settings (MUST / SHOULD). Full steps in [GO-LIVE.md](GO-LIVE.md).
+- **Speed:** long browser cache for our fixed `/renders` and `/brand` pictures; `/sw.js` always re-checked.
+- No database change in this batch.
+
+---
+
 ## Sprint 7, batch 3 as built (admin and operations)
 
 - **Staff roles:** `AdminUser.role` = OWNER / MANAGER / SUPPORT. Existing accounts became OWNER. Owners add, re-role, reset the password of and remove people at **Admin > Staff**; the last owner cannot be removed or demoted, and nobody can change their own role. The role is read from the database on every page and action (`requireAdmin('MANAGER')`), so demoting or removing someone takes effect at once. SUPPORT: orders, tracking, claims, enquiries, reviews, customers. MANAGER adds products, stock, prices, coupons, hero, blog, delivery, payments, refunds and all CSV exports/imports. OWNER adds store details, staff and the audit log. The menu hides what a role cannot open; the server still refuses it.
