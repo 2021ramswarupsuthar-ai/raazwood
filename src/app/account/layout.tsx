@@ -23,7 +23,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
         <div>
           <p className="eyebrow">My account</p>
           <p className="h-display mt-1 text-3xl">{c.name ? `Hello, ${c.name.split(' ')[0]}` : 'Hello!'}</p>
-          <p className="text-sm text-ink/60">+91 {c.phone}</p>
+          <p className="text-sm text-ink/70">+91 {c.phone}</p>
         </div>
         <form action={logoutAction}><button className="btn btn-ghost !py-2">Log out</button></form>
       </div>

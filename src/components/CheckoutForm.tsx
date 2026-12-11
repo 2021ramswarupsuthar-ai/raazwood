@@ -8,7 +8,7 @@ import { STATES } from '@/config/states';
 import { guessStateFromPincode, isValidPincode } from '@/lib/pincode';
 
 type Quote = {
-  serviceable: boolean; goodsTotalPaise: number; discountPaise: number; shippingPaise: number; totalPaise: number; taxKind: 'INTRA' | 'INTER'; taxPaise: number; minDays: number; maxDays: number;
+  serviceable: boolean; goodsTotalPaise: number; discountPaise: number; shippingPaise: number; totalPaise: number; taxKind: 'INTRA' | 'INTER'; taxPaise: number; minDays: number; maxDays: number; productionMaxDays?: number;
   coupon: { code: string; discountPaise?: number; error?: string } | null;
 };
 type RzpPending = { method: 'razorpay'; publicId: string; razorpayOrderId: string; amountPaise: number; keyId: string };
@@ -166,7 +166,7 @@ export default function CheckoutForm() {
     setBusy(false);
   }
 
-  if (!ready) return <p className="mt-10 text-ink/60">Loading…</p>;
+  if (!ready) return <p className="mt-10 text-ink/70">Loading…</p>;
   const noticeBox = notice ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">{notice}</p> : null;
   if (lines.length === 0) return (<div className="mt-10 space-y-4">{noticeBox}<p>Your cart is empty.</p><Link href="/shop" className="btn btn-primary">Shop furniture</Link></div>);
 
@@ -175,14 +175,23 @@ export default function CheckoutForm() {
   const saved = profile?.loggedIn ? profile.addresses : [];
 
   return (
-    <form onSubmit={submit} className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]" noValidate>
+    <form onSubmit={submit} className="mt-6 grid gap-8 lg:grid-cols-[1fr_380px]" noValidate>
+      <ol className="flex flex-wrap items-center gap-2 text-sm lg:col-span-2" aria-label="Checkout steps">
+        {([['Contact', Boolean(f.name && f.phone)], ['Address', Boolean(f.line1 && f.city && f.pincode && f.stateCode)], ['Pay by UPI', false]] as const).map(([label, done], i) => (
+          <li key={label} className="flex items-center gap-2">
+            <span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-semibold ${done ? 'bg-green-700 text-white' : 'bg-sand text-ink'}`}>{done ? '✓' : i + 1}</span>
+            <span className={done ? 'text-ink' : 'text-ink/70'}>{label}</span>
+            {i < 2 && <span aria-hidden="true" className="mx-1 h-px w-6 bg-line sm:w-10" />}
+          </li>
+        ))}
+      </ol>
       <div className="space-y-8">
         {noticeBox}
         {profile && !profile.loggedIn && (
           <p className="rounded-xl bg-white p-4 text-sm ring-1 ring-line/70">Have an account? <Link href="/account/login?next=/checkout" className="font-semibold text-brand-dark underline">Log in</Link> to use your saved addresses. Or continue as a guest.</p>
         )}
-        <fieldset className="rounded-2xl bg-white p-6 ring-1 ring-line/70" disabled={locked}>
-          <legend className="font-display text-2xl font-semibold">Contact</legend>
+        <fieldset className="card p-6" disabled={locked}>
+          <legend className="text-lg font-semibold">Contact</legend>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div><label className="label" htmlFor="name">Full name</label><input id="name" className="field" value={f.name} onChange={set('name')} required autoComplete="name" /></div>
             <div><label className="label" htmlFor="phone">Mobile number</label><input id="phone" className="field" inputMode="tel" value={f.phone} onChange={set('phone')} required autoComplete="tel" placeholder="10-digit number" /></div>
@@ -190,8 +199,8 @@ export default function CheckoutForm() {
           </div>
         </fieldset>
 
-        <fieldset className="rounded-2xl bg-white p-6 ring-1 ring-line/70" disabled={locked}>
-          <legend className="font-display text-2xl font-semibold">Delivery address</legend>
+        <fieldset className="card p-6" disabled={locked}>
+          <legend className="text-lg font-semibold">Delivery address</legend>
           {saved.length > 0 && (
             <div className="mt-4 grid gap-2" role="radiogroup" aria-label="Saved addresses">
               {saved.map((a) => (
@@ -226,10 +235,10 @@ export default function CheckoutForm() {
         </fieldset>
       </div>
 
-      <aside className="h-fit space-y-4 rounded-2xl bg-white p-6 shadow-card ring-1 ring-line/70" aria-label="Order summary">
-        <h2 className="font-display text-2xl font-semibold">Order summary</h2>
+      <aside className="card h-fit space-y-4 p-6 lg:sticky lg:top-6" aria-label="Order summary">
+        <h2 className="text-lg font-semibold">Order summary</h2>
         <ul className="divide-y divide-line text-sm">
-          {lines.map((l) => (<li key={l.variantId} className="flex justify-between gap-3 py-2"><span>{l.name} <span className="text-ink/60">({l.label}) × {l.qty}</span></span><span className="font-medium">{formatINR(l.pricePaise * l.qty)}</span></li>))}
+          {lines.map((l) => (<li key={l.variantId} className="flex justify-between gap-3 py-2"><span>{l.name} <span className="text-ink/70">({l.label}) × {l.qty}</span>{l.lead && <span className="block text-xs text-ink/70">{l.lead}</span>}</span><span className="font-medium">{formatINR(l.pricePaise * l.qty)}</span></li>))}
         </ul>
 
         <div>
@@ -246,7 +255,7 @@ export default function CheckoutForm() {
             </div>
           )}
           {quote?.coupon?.error && <p className="mt-1 text-sm text-red-700" role="alert">{quote.coupon.error}</p>}
-          {coupon && !quote && <p className="mt-1 text-xs text-ink/60">Enter your pincode and state to check the coupon.</p>}
+          {coupon && !quote && <p className="mt-1 text-xs text-ink/70">Enter your pincode and state to check the coupon.</p>}
         </div>
 
         <dl className="space-y-2 text-sm">
@@ -254,13 +263,14 @@ export default function CheckoutForm() {
           {quote && quote.discountPaise > 0 && <div className="flex justify-between text-green-800"><dt>Coupon discount</dt><dd>−{formatINR(quote.discountPaise)}</dd></div>}
           <div className="flex justify-between"><dt>Delivery</dt><dd>{quote ? (quote.shippingPaise === 0 ? 'Free' : formatINR(quote.shippingPaise)) : 'Enter pincode & state'}</dd></div>
           <div className="flex justify-between border-t border-line pt-3 text-base font-semibold"><dt>Total</dt><dd>{quote ? formatINR(quote.totalPaise) : '—'}</dd></div>
-          {quote && <p className="text-xs text-ink/60">Includes GST of {formatINR(quote.taxPaise)} ({quote.taxKind === 'INTRA' ? 'CGST + SGST' : 'IGST'}). Estimated delivery {quote.minDays}-{quote.maxDays} days.</p>}
+          {quote && <p className="text-xs text-ink/70">Includes GST of {formatINR(quote.taxPaise)} ({quote.taxKind === 'INTRA' ? 'CGST + SGST' : 'IGST'}). Estimated delivery {quote.minDays}-{quote.maxDays} days{quote.productionMaxDays ? ', including making time' : ''}.</p>}
         </dl>
         {quoteErr && <p className="text-sm text-red-700" role="alert">{quoteErr}</p>}
         {quote && !quote.serviceable && <p className="text-sm text-red-700" role="alert">Sorry, we do not deliver to this state yet.</p>}
         {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</p>}
         <button type="submit" className="btn btn-primary w-full" disabled={busy || !quote || !quote.serviceable}>{busy ? 'Please wait…' : pending ? 'Pay now' : `Place order · Pay ${quote ? formatINR(quote.totalPaise) : ''} by UPI`}</button>
-        <p className="text-center text-xs text-ink/60">Pay with any UPI app. We never see your UPI PIN.</p>
+        <p className="text-center text-xs text-ink/70">Pay with any UPI app. We never see your UPI PIN.</p>
+        <p className="flex flex-wrap justify-center gap-x-3 text-xs text-ink/70"><Link href="/returns-policy" target="_blank" className="underline">Returns</Link><Link href="/shipping-policy" target="_blank" className="underline">Shipping</Link><Link href="/privacy-policy" target="_blank" className="underline">Privacy</Link><Link href="/terms" target="_blank" className="underline">Terms</Link></p>
       </aside>
     </form>
   );

@@ -127,6 +127,21 @@ export const productFormSchema = z.object({
   seoDesc: z.string().trim().max(170).optional(),
   isActive: z.boolean(),
   isFeatured: z.boolean(),
+  isBestseller: z.boolean().default(false),
+  fulfilmentType: z.enum(['READY_TO_SHIP', 'MADE_TO_ORDER', 'CUSTOM']).default('READY_TO_SHIP'),
+  productionDaysMin: z.coerce.number().int().min(0).max(365).default(0),
+  productionDaysMax: z.coerce.number().int().min(0).max(365).default(0),
+  lengthCm: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().positive().max(2000).optional()),
+  widthCm: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().positive().max(2000).optional()),
+  heightCm: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().positive().max(2000).optional()),
+  mattressSize: z.string().trim().max(80).default(''),
+  secondaryMaterial: z.string().trim().max(120).default(''),
+  wood: z.string().trim().max(60).default('Sheesham'),
+  room: z.string().trim().max(40).default(''),
+  seats: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().int().min(1).max(30).optional()),
+  storageType: z.string().trim().max(60).default(''),
+  collection: z.string().trim().max(60).default(''),
+  countryOfOrigin: z.string().trim().min(2).max(60).default('India'),
 });
 
 export const variantFormSchema = z.object({
@@ -137,4 +152,40 @@ export const variantFormSchema = z.object({
   priceRupees: z.coerce.number().min(1).max(10_000_000),
   stock: z.coerce.number().int().min(0).max(100000),
   shippingRupees: z.coerce.number().min(0).max(1_000_000),
+  size: z.string().trim().max(60).default(''),
+  finish: z.string().trim().max(60).default(''),
+  finishColor: z.string().trim().regex(/^(#[0-9a-fA-F]{6})?$/, 'use a colour like #7a4a2a').default(''),
+  storage: z.string().trim().max(60).default(''),
+  weightKg: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().positive().max(2000).optional()),
+  imageUrl: z.string().trim().max(500).refine((u) => u === '' || /^(https:\/\/|\/)/.test(u), 'Image must be an https:// URL or a /path').default(''),
+});
+
+export const leadSchema = z.object({
+  type: z.enum(['CUSTOM', 'BULK']),
+  name: z.string().trim().min(2, 'Enter your name').max(80),
+  phone: mobile,
+  email: z.string().trim().email('Enter a valid email').max(120).optional().or(z.literal('')),
+  city: z.string().trim().max(60).default(''),
+  pincode: z.string().trim().refine((p) => p === '' || isValidPincode(p), 'Enter a valid 6-digit pincode').default(''),
+  productType: z.string().trim().min(2, 'Tell us what you need').max(80),
+  dimensions: z.string().trim().max(200).default(''),
+  finish: z.string().trim().max(80).default(''),
+  wood: z.string().trim().max(80).default(''),
+  quantity: z.coerce.number().int().min(1, 'Quantity must be at least 1').max(10_000).default(1),
+  budget: z.string().trim().max(60).default(''),
+  message: z.string().trim().max(1500).default(''),
+  productSlug: z.string().trim().regex(/^[a-z0-9-]*$/).max(120).default(''),
+  consent: z.literal('on', { message: 'Please allow us to contact you about this enquiry' }),
+});
+
+export const claimSchema = z.object({
+  publicId: z.string().min(8).max(40),
+  type: z.enum(['DAMAGE', 'RETURN', 'WARRANTY']),
+  description: z.string().trim().min(10, 'Describe the problem in a few words (at least 10 characters)').max(2000),
+  videoUrl: z.string().trim().max(500).default(''),
+});
+
+export const newsletterSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email address').max(120),
+  consent: z.literal(true, { message: 'Please tick the box to subscribe' }),
 });

@@ -14,15 +14,17 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // Login page (no session): centred card on a plain background, no sidebar.
   if (!session) return <div className="admin-root grid min-h-screen place-items-center bg-[#F4F1EC] px-4 py-10">{children}</div>;
 
-  const [utr, reviews] = await Promise.all([
+  const [utr, reviews, claims, leads] = await Promise.all([
     prisma.order.count({ where: { paymentMethod: 'MANUAL_UPI', status: 'PENDING_PAYMENT', utrSubmittedAt: { not: null } } }).catch(() => 0),
     prisma.review.count({ where: { status: 'PENDING' } }).catch(() => 0),
+    prisma.supportTicket.count({ where: { status: 'REQUESTED' } }).catch(() => 0),
+    prisma.lead.count({ where: { status: 'NEW' } }).catch(() => 0),
   ]);
 
   return (
     <div className="admin-root min-h-screen bg-[#F4F1EC] text-ink">
       <AdminNav
-        counts={{ utr, reviews }}
+        counts={{ utr, reviews, claims, leads }}
         email={session.email}
         logout={<form action={logoutAction}><button>Log out</button></form>}
       />

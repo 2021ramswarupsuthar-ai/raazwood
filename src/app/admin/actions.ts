@@ -6,6 +6,10 @@ import { loginAdmin, logoutAdmin, requireAdmin } from '@/server/admin-auth';
 import { clientIp, limiters } from '@/server/http';
 import { headers } from 'next/headers';
 import { productFormSchema, variantFormSchema } from '@/lib/validators';
+import { MAX_PRODUCT_IMAGES } from '@/lib/product';
+import type { z } from 'zod';
+
+type ProductForm = z.infer<typeof productFormSchema>;
 import { canTransition, type Status } from '@/lib/order-status';
 import { toPaise } from '@/lib/money';
 import { slugify } from '@/lib/seo';
@@ -48,9 +52,25 @@ function parseProduct(fd: FormData) {
     seoDesc: String(fd.get('seoDesc') ?? '') || undefined,
     isActive: fd.get('isActive') === 'on',
     isFeatured: fd.get('isFeatured') === 'on',
+    isBestseller: fd.get('isBestseller') === 'on',
+    fulfilmentType: String(fd.get('fulfilmentType') ?? 'READY_TO_SHIP'),
+    productionDaysMin: fd.get('productionDaysMin') || 0,
+    productionDaysMax: fd.get('productionDaysMax') || 0,
+    lengthCm: fd.get('lengthCm'),
+    widthCm: fd.get('widthCm'),
+    heightCm: fd.get('heightCm'),
+    mattressSize: String(fd.get('mattressSize') ?? ''),
+    secondaryMaterial: String(fd.get('secondaryMaterial') ?? ''),
+    wood: String(fd.get('wood') ?? ''),
+    room: String(fd.get('room') ?? ''),
+    seats: fd.get('seats'),
+    storageType: String(fd.get('storageType') ?? ''),
+    collection: String(fd.get('collection') ?? ''),
+    countryOfOrigin: String(fd.get('countryOfOrigin') || 'India'),
   };
   const parsed = productFormSchema.safeParse(raw);
-  const images = lines(fd.get('images')).filter((u) => /^(https:\/\/|\/)/.test(u));
+  // uploaded pictures are managed separately; this box only adds links
+  const images = lines(fd.get('imageLinks')).filter((u) => /^(https:\/\/|\/)/.test(u)).slice(0, MAX_PRODUCT_IMAGES);
   // Platform links: a ticked platform needs a valid link for that platform; unticked platforms are removed.
   const links: { platform: Platform; url: string }[] = [];
   let linkError: string | null = null;
@@ -71,6 +91,12 @@ async function saveLinks(productId: string, links: { platform: Platform; url: st
   ]);
 }
 
+/** Empty optional numbers are stored as "not given"; making days never run backwards. */
+function toData(d: ProductForm) {
+  const min = d.fulfilmentType === 'READY_TO_SHIP' ? 0 : d.productionDaysMin;
+  return { ...d, lengthCm: d.lengthCm ?? null, widthCm: d.widthCm ?? null, heightCm: d.heightCm ?? null, seats: d.seats ?? null, productionDaysMin: min, productionDaysMax: d.fulfilmentType === 'READY_TO_SHIP' ? 0 : Math.max(min, d.productionDaysMax) };
+}
+
 export async function createProductAction(fd: FormData) {
   const admin = await requireAdmin();
   const { parsed, images, features, links, linkError } = parseProduct(fd);
@@ -78,7 +104,7 @@ export async function createProductAction(fd: FormData) {
   if (!parsed.success) bounce('/admin/products/new', parsed.error.issues[0].path.join('.') + ': ' + parsed.error.issues[0].message);
   const d = parsed.data!;
   try {
-    const p = await prisma.product.create({ data: { ...d, images, features } });
+    const p = await prisma.product.create({ data: { ...toData(d), images, features } });
     await saveLinks(p.id, links);
     await audit(admin.email, 'product.create', 'Product', p.id, { name: p.name, slug: p.slug, platforms: links.map((l) => l.platform) });
     revalidatePath('/', 'layout');
@@ -95,7 +121,10 @@ export async function updateProductAction(id: string, fd: FormData) {
   if (linkError) bounce(`/admin/products/${id}`, linkError);
   if (!parsed.success) bounce(`/admin/products/${id}`, parsed.error.issues[0].path.join('.') + ': ' + parsed.error.issues[0].message);
   try {
-    await prisma.product.update({ where: { id }, data: { ...parsed.data!, images, features } });
+    // add new links after the existing pictures
+    const current = await prisma.product.findUnique({ where: { id }, select: { images: true } });
+    const merged = [...new Set([...(current?.images ?? []), ...images])].slice(0, MAX_PRODUCT_IMAGES);
+    await prisma.product.update({ where: { id }, data: { ...toData(parsed.data!), images: merged, features } });
     await saveLinks(id, links);
     await audit(admin.email, 'product.update', 'Product', id, { name: parsed.data!.name, isActive: parsed.data!.isActive, platforms: links.map((l) => l.platform) });
   } catch {
@@ -111,7 +140,7 @@ export async function saveVariantAction(productId: string, variantId: string | n
   if (!parsed.success) bounce(`/admin/products/${productId}`, parsed.error.issues[0].path.join('.') + ': ' + parsed.error.issues[0].message);
   const v = parsed.data!;
   if (v.priceRupees > v.mrpRupees) bounce(`/admin/products/${productId}`, 'Selling price cannot be higher than MRP');
-  const data = { sku: v.sku, label: v.label, packQty: v.packQty, mrpPaise: toPaise(v.mrpRupees), pricePaise: toPaise(v.priceRupees), stock: v.stock, shippingPaise: toPaise(v.shippingRupees) };
+  const data = { sku: v.sku, label: v.label, packQty: v.packQty, mrpPaise: toPaise(v.mrpRupees), pricePaise: toPaise(v.priceRupees), stock: v.stock, shippingPaise: toPaise(v.shippingRupees), size: v.size, finish: v.finish, finishColor: v.finishColor, storage: v.storage, weightKg: v.weightKg ?? null, imageUrl: v.imageUrl || null };
   try {
     const before = variantId ? await prisma.variant.findUnique({ where: { id: variantId }, select: { pricePaise: true, mrpPaise: true, stock: true } }) : null;
     if (variantId) await prisma.variant.update({ where: { id: variantId }, data });
@@ -130,7 +159,7 @@ export async function updateOrderStatusAction(orderId: string, to: Status) {
   const from = await prisma.$transaction(async (tx) => {
     const o = await tx.order.findUnique({ where: { id: orderId }, include: { items: true } });
     if (!o || !canTransition(o.status as Status, to)) return null;
-    const r = await tx.order.updateMany({ where: { id: orderId, status: o.status }, data: { status: to } });
+    const r = await tx.order.updateMany({ where: { id: orderId, status: o.status }, data: { status: to, ...(to === 'DELIVERED' ? { deliveredAt: new Date() } : {}) } });
     if (r.count !== 1) return null;
     if (o.status === 'PENDING_PAYMENT' && to === 'CANCELLED') {
       for (const it of o.items) await tx.variant.update({ where: { id: it.variantId }, data: { stock: { increment: it.qty } } });

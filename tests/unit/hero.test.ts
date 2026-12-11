@@ -9,20 +9,23 @@ test('hero links: site paths and https only', () => {
   for (const bad of ['javascript:alert(1)', '//evil.com', '/\\evil.com', 'http://example.com', 'ftp://x.com', 'https://u:p@x.com', 'data:text/html,hi']) assert.equal(cleanHeroLink(bad), null, bad);
 });
 
-test('settings are always complete and safe', () => {
+test('settings are always complete and safe, including ones saved by the old hero', () => {
   assert.deepEqual(normalizeHero(undefined), DEFAULT_HERO);
   assert.deepEqual(normalizeHero('junk'), DEFAULT_HERO);
-  const h = normalizeHero({ mode: 'BANNER', headline: '  Diwali sale  ', ctaHref: 'javascript:alert(1)', ctaLabel: 'x'.repeat(100) });
+  assert.equal(normalizeHero({ mode: 'TABLE' }).mode, 'SHOWCASE');
+  assert.equal(normalizeHero({ mode: 'PRODUCTS' }).mode, 'SHOWCASE');
+  const h = normalizeHero({ mode: 'BANNER', headline: '  Diwali sale  ', ctaHref: 'javascript:alert(1)', ctaLabel: 'x'.repeat(100), speedSec: '99' });
   assert.equal(h.mode, 'BANNER');
   assert.equal(h.headline, 'Diwali sale');
-  assert.equal(h.ctaHref, DEFAULT_HERO.ctaHref); // unsafe link replaced
+  assert.equal(h.ctaHref, DEFAULT_HERO.ctaHref);
   assert.equal(h.ctaLabel.length, 30);
-  assert.equal(normalizeHero({ mode: 'HACK' }).mode, 'TABLE');
+  assert.equal(h.speedSec, DEFAULT_HERO.speedSec);
+  assert.equal(normalizeHero({ speedSec: 10 }).speedSec, 10);
 });
 
-test('photo/banner mode without active slides falls back to the table', () => {
-  assert.equal(effectiveMode('PRODUCTS', 0), 'TABLE');
-  assert.equal(effectiveMode('BANNER', 0), 'TABLE');
-  assert.equal(effectiveMode('BANNER', 2), 'BANNER');
-  assert.equal(effectiveMode('TABLE', 0), 'TABLE');
+test('a mode without enough content falls back to the static hero', () => {
+  assert.equal(effectiveMode('BANNER', 0, 5), 'STATIC');
+  assert.equal(effectiveMode('BANNER', 1, 0), 'BANNER');
+  assert.equal(effectiveMode('SHOWCASE', 3, 1), 'STATIC');
+  assert.equal(effectiveMode('SHOWCASE', 0, 2), 'SHOWCASE');
 });

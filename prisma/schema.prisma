@@ -85,6 +85,25 @@ model Product {
   wishlistedBy WishlistItem[]
   marketplaces ProductMarketplace[]
 
+  // lead time (README §3C.1)
+  fulfilmentType    FulfilmentType @default(READY_TO_SHIP)
+  productionDaysMin Int            @default(0)
+  productionDaysMax Int            @default(0)
+  // specification table and filters
+  lengthCm          Float?
+  widthCm           Float?
+  heightCm          Float?
+  mattressSize      String         @default("")
+  secondaryMaterial String         @default("")
+  wood              String         @default("Sheesham")
+  room              String         @default("")
+  seats             Int?
+  storageType       String         @default("")
+  collection        String         @default("")
+  countryOfOrigin   String         @default("India")
+  isBestseller      Boolean        @default(false)
+  showcase          ShowcaseItem?
+
   @@index([categoryId, isActive])
 }
 
@@ -102,6 +121,13 @@ model Variant {
   shippingPaise Int         @default(0)
   weightKg      Float?
   orderItems    OrderItem[]
+
+  // option values shown as selectors on the product page; each variant keeps its own price, SKU and stock
+  size        String  @default("")
+  finish      String  @default("")
+  finishColor String  @default("")
+  storage     String  @default("")
+  imageUrl    String?
 
   @@index([productId])
 }
@@ -145,6 +171,11 @@ model Order {
   items             OrderItem[]
   payments          Payment[]
 
+  deliveredAt DateTime?
+  estMinDays  Int?
+  estMaxDays  Int?
+  tickets     SupportTicket[]
+
   @@index([status, createdAt])
   @@index([phone])
   @@index([customerId])
@@ -165,6 +196,9 @@ model OrderItem {
   qty            Int
   lineTotalPaise Int // before discount
   discountPaise  Int     @default(0) // share of the order coupon allocated to this line
+
+  leadDaysMin Int @default(0)
+  leadDaysMax Int @default(0)
 
   @@index([orderId])
 }
@@ -198,16 +232,17 @@ model Counter {
 
 // ---------- Customers (phone OTP login; guest checkout still allowed) ----------
 model Customer {
-  id          String         @id @default(cuid())
-  phone       String         @unique // 10 digits, no country code
-  name        String         @default("")
+  id          String          @id @default(cuid())
+  phone       String          @unique // 10 digits, no country code
+  name        String          @default("")
   email       String?
-  createdAt   DateTime       @default(now())
+  createdAt   DateTime        @default(now())
   lastLoginAt DateTime?
   addresses   Address[]
   orders      Order[]
   wishlist    WishlistItem[]
   reviews     Review[]
+  tickets     SupportTicket[]
 }
 
 model OtpCode {
@@ -283,6 +318,7 @@ model Coupon {
   usedCount        Int        @default(0)
   isActive         Boolean    @default(true)
   createdAt        DateTime   @default(now())
+  isPublic         Boolean    @default(false) // shown on the Offers page and as "you pay with coupon"
 }
 
 model BlogPost {
@@ -349,6 +385,7 @@ model SiteImage {
   small     Bytes // up to 900 px wide
   bytes     Int // size of `large`, for the admin list
   alt       String      @default("")
+  imageType String      @default("") // product photos: main, angle, detail, dimension, room
   createdAt DateTime    @default(now())
   slides    HeroSlide[]
 }
@@ -378,4 +415,141 @@ model SiteSetting {
   key       String   @id
   value     Json
   updatedAt DateTime @updatedAt
+}
+
+// ---------- Sprint 6a: showcase hero, claims, enquiries, newsletter ----------
+enum FulfilmentType {
+  READY_TO_SHIP
+  MADE_TO_ORDER
+  CUSTOM
+}
+
+enum ShowcaseMedia {
+  MODEL // built-in 3D model that turns on the stage
+  PHOTO // the product's own main photo with a gentle tilt
+}
+
+model ShowcaseItem {
+  id        String        @id @default(cuid())
+  productId String        @unique
+  product   Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  media     ShowcaseMedia @default(MODEL)
+  model     String        @default("bed")
+  sortOrder Int           @default(0)
+  createdAt DateTime      @default(now())
+}
+
+enum TicketType {
+  DAMAGE
+  RETURN
+  WARRANTY
+}
+
+enum TicketStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PICKUP_SCHEDULED
+  REFUNDED
+  REPLACED
+  REPAIRED
+}
+
+// Return / damage / warranty claims raised by a logged-in customer whose phone matches the order.
+model SupportTicket {
+  id          String        @id @default(cuid())
+  ref         String        @unique
+  type        TicketType
+  status      TicketStatus  @default(REQUESTED)
+  orderId     String
+  order       Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customerId  String
+  customer    Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  description String
+  videoUrl    String?
+  adminNotes  String        @default("")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  events      TicketEvent[]
+  attachments Attachment[]
+
+  @@index([status, createdAt])
+  @@index([orderId])
+}
+
+model TicketEvent {
+  id        String        @id @default(cuid())
+  ticketId  String
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  status    TicketStatus
+  note      String        @default("")
+  actor     String
+  createdAt DateTime      @default(now())
+
+  @@index([ticketId])
+}
+
+enum LeadType {
+  CUSTOM
+  BULK
+  CALLBACK
+  VIDEO_CALL
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUOTED
+  WON
+  LOST
+}
+
+model Lead {
+  id          String       @id @default(cuid())
+  type        LeadType
+  status      LeadStatus   @default(NEW)
+  name        String
+  phone       String
+  email       String?
+  city        String       @default("")
+  pincode     String       @default("")
+  productType String       @default("")
+  dimensions  String       @default("")
+  finish      String       @default("")
+  wood        String       @default("")
+  quantity    Int          @default(1)
+  budget      String       @default("")
+  message     String       @default("")
+  productSlug String?
+  notes       String       @default("")
+  consentAt   DateTime
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  attachments Attachment[]
+
+  @@index([status, createdAt])
+}
+
+// Private customer photos (claims, custom enquiries). Never served publicly: only the admin route reads them.
+model Attachment {
+  id        String         @id @default(cuid())
+  ticketId  String?
+  ticket    SupportTicket? @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  leadId    String?
+  lead      Lead?          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  width     Int
+  height    Int
+  data      Bytes
+  createdAt DateTime       @default(now())
+
+  @@index([ticketId])
+  @@index([leadId])
+}
+
+model Subscriber {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  token          String    @unique
+  consentAt      DateTime  @default(now())
+  unsubscribedAt DateTime?
 }

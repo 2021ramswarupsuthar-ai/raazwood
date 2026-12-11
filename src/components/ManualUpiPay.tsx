@@ -49,7 +49,7 @@ export default function ManualUpiPay(p: Props) {
           <p>Name: {p.payeeName}</p>
           <p>Amount: <strong>{p.amount}</strong></p>
           <a href={p.link} className="btn btn-primary sm:hidden">Open UPI app</a>
-          <p className="text-xs text-ink/60">On a phone, tap “Open UPI app”. On a computer, scan the QR code with your phone.</p>
+          <p className="text-xs text-ink/70">On a phone, tap “Open UPI app”. On a computer, scan the QR code with your phone.</p>
         </div>
       </div>
       <form onSubmit={submit} className="mt-6 flex flex-wrap items-end gap-3">

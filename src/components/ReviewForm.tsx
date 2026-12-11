@@ -46,7 +46,7 @@ export default function ReviewForm({ productId }: { productId: string }) {
       <div><label className="label" htmlFor="rv-city">City (optional)</label><input id="rv-city" className="field" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} maxLength={60} placeholder="e.g. Hyderabad" /></div>
       {msg && !msg.ok && <p className="text-sm text-red-700" role="alert">{msg.text}</p>}
       <div className="flex gap-3"><button className="btn btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Submit review'}</button><button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>Cancel</button></div>
-      <p className="text-xs text-ink/60">Reviews are checked before they appear. Please do not include phone numbers or addresses.</p>
+      <p className="text-xs text-ink/70">Reviews are checked before they appear. Please do not include phone numbers or addresses.</p>
     </form>
   );
 }

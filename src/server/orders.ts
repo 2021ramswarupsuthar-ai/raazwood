@@ -10,6 +10,7 @@ import { getZone } from './delivery';
 import { applyCoupon } from './coupons';
 import { notifyOrderStatus } from './notify';
 import { manualUpi } from './payments-config';
+import { cartProduction, deliveryEstimate, productionDays } from '@/lib/product';
 
 export class OrderError extends Error {
   code: 'NOT_SERVICEABLE' | 'ITEM_UNAVAILABLE' | 'OUT_OF_STOCK' | 'NOT_FOUND' | 'COUPON_INVALID';
@@ -56,7 +57,10 @@ export async function quoteCart(items: { variantId: string; qty: number }[], sta
     discountPaise: coupon && 'discountPaise' in coupon ? coupon.discountPaise : 0,
     extraShippingPaise: zone.extraShippingPaise,
   });
-  return { totals, variants: byId, merged, zone, coupon };
+  // the piece that takes longest to make decides when the whole order can leave (README §3C.1)
+  const production = cartProduction(variants.map((v) => productionDays(v.product)));
+  const estimate = deliveryEstimate(production, zone);
+  return { totals, variants: byId, merged, zone, coupon, production, estimate };
 }
 
 export async function releaseExpiredOrders(now = new Date()): Promise<number> {
@@ -86,7 +90,7 @@ async function expireOne(orderId: string): Promise<number> {
 export async function createPendingOrder(input: CheckoutInput, opts: { customerId?: string | null; method?: 'RAZORPAY' | 'MANUAL_UPI' } = {}) {
   await releaseExpiredOrders();
   const stateCode = input.address.stateCode.toUpperCase();
-  const { totals, variants, merged, zone, coupon } = await quoteCart(input.items, stateCode, { couponCode: input.couponCode });
+  const { totals, variants, merged, zone, coupon, estimate } = await quoteCart(input.items, stateCode, { couponCode: input.couponCode });
   if (!zone.serviceable) throw new OrderError('NOT_SERVICEABLE', 'Sorry, we do not deliver to this state yet.');
   if (coupon && 'error' in coupon) throw new OrderError('COUPON_INVALID', coupon.error);
 
@@ -128,6 +132,8 @@ export async function createPendingOrder(input: CheckoutInput, opts: { customerI
         igstPaise: totals.tax.igst,
         paymentMethod: method,
         expiresAt,
+        estMinDays: estimate.min,
+        estMaxDays: estimate.max,
         items: {
           create: totals.lines.map((l) => {
             const v = variants.get(l.variantId)!;
@@ -142,6 +148,8 @@ export async function createPendingOrder(input: CheckoutInput, opts: { customerI
               qty: l.qty,
               lineTotalPaise: l.lineTotal,
               discountPaise: l.discount,
+              leadDaysMin: productionDays(v.product).min,
+              leadDaysMax: productionDays(v.product).max,
             };
           }),
         },

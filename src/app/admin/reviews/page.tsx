@@ -18,9 +18,9 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
   return (
     <div className="max-w-4xl">
       <h1 className="font-display text-4xl font-semibold">Reviews</h1>
-      <p className="mt-1 text-sm text-ink/60">Approve genuine reviews only. Approved reviews appear on the product page and in Google rich results.</p>
+      <p className="mt-1 text-sm text-ink/70">Approve genuine reviews only. Approved reviews appear on the product page and in Google rich results.</p>
       <nav className="mt-4 flex gap-2 text-sm">{TABS.map((t) => <Link key={t} href={`/admin/reviews?status=${t}`} className={`rounded-full border px-3 py-1 ${tab === t ? 'border-brand-dark bg-brand-dark text-white' : 'border-line bg-white'}`}>{t[0] + t.slice(1).toLowerCase()} ({count(t)})</Link>)}</nav>
-      {reviews.length === 0 ? <p className="mt-8 text-ink/60">Nothing here.</p> : (
+      {reviews.length === 0 ? <p className="mt-8 text-ink/70">Nothing here.</p> : (
         <ul className="mt-6 space-y-4">
           {reviews.map((r) => (
             <li key={r.id} className="rounded-2xl bg-white p-5 text-sm ring-1 ring-line/70">
@@ -30,7 +30,7 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
               </div>
               <p className="mt-2 font-semibold">{r.title}</p>
               <p className="mt-1 whitespace-pre-line text-ink/80">{r.body}</p>
-              <p className="mt-2 text-xs text-ink/60">{r.authorName}{r.city ? `, ${r.city}` : ''} · <Link href={`/admin/customers/${r.customer.id}`} className="underline">{r.customer.phone}</Link> · {r.createdAt.toLocaleString('en-IN')}</p>
+              <p className="mt-2 text-xs text-ink/70">{r.authorName}{r.city ? `, ${r.city}` : ''} · <Link href={`/admin/customers/${r.customer.id}`} className="underline">{r.customer.phone}</Link> · {r.createdAt.toLocaleString('en-IN')}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {r.status !== 'APPROVED' && <form action={moderateReviewAction.bind(null, r.id, 'APPROVED')}><button className="btn btn-primary !px-4 !py-1.5">Approve</button></form>}
                 {r.status !== 'REJECTED' && <form action={moderateReviewAction.bind(null, r.id, 'REJECTED')}><button className="btn btn-ghost !px-4 !py-1.5">Reject</button></form>}

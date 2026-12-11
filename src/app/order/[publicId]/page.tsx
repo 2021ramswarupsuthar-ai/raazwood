@@ -5,6 +5,8 @@ import QRCode from 'qrcode';
 import OrderPoller from '@/components/OrderPoller';
 import ManualUpiPay from '@/components/ManualUpiPay';
 import { getOrderByPublicId } from '@/server/orders';
+import { prisma } from '@/server/db';
+import { TICKET_STATUS_LABEL, TICKET_TYPE_LABEL } from '@/lib/support';
 import { manualUpi } from '@/server/payments-config';
 import { formatINR } from '@/lib/money';
 import { upiPayLink } from '@/lib/upi';
@@ -23,6 +25,7 @@ export default async function OrderPage({ params }: { params: Promise<{ publicId
   const paid = isPaidStatus(status);
   const pending = status === 'PENDING_PAYMENT';
   const manual = o.paymentMethod === 'MANUAL_UPI';
+  const claims = await prisma.supportTicket.findMany({ where: { orderId: o.id }, orderBy: { createdAt: 'desc' }, select: { ref: true, type: true, status: true, createdAt: true } });
   const wa = `https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent(`Hello Raazwood, my order ${o.publicId}`)}`;
 
   let upi: { link: string; qr: string; vpa: string; payeeName: string } | null = null;
@@ -41,7 +44,7 @@ export default async function OrderPage({ params }: { params: Promise<{ publicId
     <div className="container-x max-w-3xl py-12">
       {pending && !manual && <OrderPoller publicId={o.publicId} />}
       <p className="eyebrow">Order</p>
-      <h1 className="h-display mt-2 text-4xl md:text-5xl">{heading}</h1>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{heading}</h1>
       <p className="mt-3 text-ink/70">
         {paid && 'We have received your payment and will start processing your order. We will contact you on your mobile number for delivery updates.'}
         {pending && !manual && 'This usually takes a few seconds. If you have already paid, please keep this page open. It will update automatically.'}
@@ -54,13 +57,14 @@ export default async function OrderPage({ params }: { params: Promise<{ publicId
 
       <div className="mt-8 rounded-2xl bg-white p-6 shadow-card ring-1 ring-line/70">
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
-          <div><dt className="text-ink/60">Order reference</dt><dd className="break-all font-mono font-semibold">{o.publicId}</dd></div>
-          <div><dt className="text-ink/60">Status</dt><dd className="font-semibold">{STATUS_LABEL[status]}{pending && o.utrSubmittedAt ? ' (UTR received)' : ''}</dd></div>
-          {o.invoiceNo && <div><dt className="text-ink/60">Invoice</dt><dd className="font-semibold">{o.invoiceNo}</dd></div>}
-          <div><dt className="text-ink/60">Deliver to</dt><dd>{o.customerName}, {o.addressLine1}{o.addressLine2 ? `, ${o.addressLine2}` : ''}, {o.city}, {stateByCode(o.stateCode)?.name} {o.pincode}</dd></div>
+          <div><dt className="text-ink/70">Order reference</dt><dd className="break-all font-mono font-semibold">{o.publicId}</dd></div>
+          {o.estMinDays && o.estMaxDays && status !== 'DELIVERED' && <div><dt className="text-ink/70">Estimated delivery</dt><dd className="font-semibold">{o.estMinDays}-{o.estMaxDays} days from payment (indicative)</dd></div>}
+          <div><dt className="text-ink/70">Status</dt><dd className="font-semibold">{STATUS_LABEL[status]}{pending && o.utrSubmittedAt ? ' (UTR received)' : ''}</dd></div>
+          {o.invoiceNo && <div><dt className="text-ink/70">Invoice</dt><dd className="font-semibold">{o.invoiceNo}</dd></div>}
+          <div><dt className="text-ink/70">Deliver to</dt><dd>{o.customerName}, {o.addressLine1}{o.addressLine2 ? `, ${o.addressLine2}` : ''}, {o.city}, {stateByCode(o.stateCode)?.name} {o.pincode}</dd></div>
         </dl>
         <ul className="mt-6 divide-y divide-line text-sm">
-          {o.items.map((it) => (<li key={it.id} className="flex justify-between gap-3 py-3"><span>{it.productName} <span className="text-ink/60">({it.variantLabel}) × {it.qty}</span></span><span className="font-medium">{formatINR(it.lineTotalPaise)}</span></li>))}
+          {o.items.map((it) => (<li key={it.id} className="flex justify-between gap-3 py-3"><span>{it.productName} <span className="text-ink/70">({it.variantLabel}) × {it.qty}</span></span><span className="font-medium">{formatINR(it.lineTotalPaise)}</span></li>))}
         </ul>
         <dl className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm">
           <div className="flex justify-between"><dt>Items</dt><dd>{formatINR(o.goodsTotalPaise)}</dd></div>
@@ -70,12 +74,22 @@ export default async function OrderPage({ params }: { params: Promise<{ publicId
         </dl>
       </div>
 
+      {claims.length > 0 && (
+        <section className="card mt-6 p-6" aria-labelledby="claims-h">
+          <h2 id="claims-h" className="text-lg font-semibold">Your claims</h2>
+          <ul className="mt-3 divide-y divide-line text-sm">
+            {claims.map((c) => <li key={c.ref} className="flex flex-wrap justify-between gap-2 py-2"><span><span className="font-mono">{c.ref}</span> · {TICKET_TYPE_LABEL[c.type]} · {c.createdAt.toLocaleDateString('en-IN')}</span><span className="font-semibold">{TICKET_STATUS_LABEL[c.status]}</span></li>)}
+          </ul>
+        </section>
+      )}
+
       <div className="mt-6 flex flex-wrap gap-3">
+        {status === 'DELIVERED' && <Link href={`/order/${o.publicId}/claim`} className="btn btn-ghost">Report a problem</Link>}
         {paid && o.invoiceNo && <Link href={`/invoice/${o.publicId}`} className="btn btn-primary">View tax invoice</Link>}
         <a href={wa} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">Message us on WhatsApp</a>
         <Link href="/shop" className="btn btn-ghost">Continue shopping</Link>
       </div>
-      <p className="mt-4 text-xs text-ink/60">Save this page&apos;s link: it is your order tracking link. With an account, all your orders are under <Link href="/account/orders" className="underline">My account</Link>.</p>
+      <p className="mt-4 text-xs text-ink/70">Save this page&apos;s link: it is your order tracking link. With an account, all your orders are under <Link href="/account/orders" className="underline">My account</Link>.</p>
     </div>
   );
 }

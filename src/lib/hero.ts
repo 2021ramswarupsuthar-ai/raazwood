@@ -1,5 +1,9 @@
 // Homepage hero settings (edited in Admin > Homepage hero). Pure helpers so they can be unit-tested.
-export type HeroMode = 'TABLE' | 'PRODUCTS' | 'BANNER';
+import { MIN_SHOWCASE } from './showcase.ts';
+
+export type HeroMode = 'SHOWCASE' | 'BANNER';
+/** STATIC is the fallback when the chosen mode has nothing valid to show. */
+export type ShownHero = HeroMode | 'STATIC';
 
 export type HeroSettings = {
   mode: HeroMode;
@@ -7,20 +11,21 @@ export type HeroSettings = {
   subline: string;
   ctaLabel: string;
   ctaHref: string;
+  speedSec: number; // seconds each showcase product stays on stage
 };
 
 export const HERO_MODES: { key: HeroMode; label: string; help: string }[] = [
-  { key: 'TABLE', label: 'Animated wooden table (default)', help: 'The scroll animation with the table and logo. No photos needed.' },
-  { key: 'PRODUCTS', label: 'Product photo animation', help: 'Your real product photos (up to 6) fade and zoom slowly behind the headline.' },
-  { key: 'BANNER', label: 'Promotional banner', help: 'Full-width banner image(s) for a sale or campaign. Each can link to a page.' },
+  { key: 'SHOWCASE', label: '3D product showcase', help: '2 to 5 products you choose turn one after another on a large stage, with a thumbnail strip below.' },
+  { key: 'BANNER', label: 'Promotional banners', help: 'Up to 6 uploaded banners for a sale or campaign. Each can link to a page.' },
 ];
 
 export const DEFAULT_HERO: HeroSettings = {
-  mode: 'TABLE',
-  headline: 'Solid sheesham furniture, made to last for generations',
-  subline: 'Handcrafted in solid sheesham wood and delivered across India. Pay securely by UPI.',
-  ctaLabel: 'Shop now',
+  mode: 'SHOWCASE',
+  headline: 'Solid sheesham, made to last',
+  subline: 'Furniture from Krishana Art Palace, delivered across India. Pay by UPI.',
+  ctaLabel: 'Shop furniture',
   ctaHref: '/shop',
+  speedSec: 7,
 };
 
 export const MAX_SLIDES = 6;
@@ -41,21 +46,22 @@ export function cleanHeroLink(input: string): string | null {
 
 const clip = (v: unknown, max: number, fallback: string) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : fallback);
 
-/** Turn whatever is stored (or nothing) into complete, safe settings. */
+/** Turn whatever is stored (or nothing, or settings from the old table/photo hero) into complete, safe settings. */
 export function normalizeHero(raw: unknown): HeroSettings {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const mode = o.mode === 'PRODUCTS' || o.mode === 'BANNER' ? o.mode : 'TABLE';
   const cta = typeof o.ctaHref === 'string' ? cleanHeroLink(o.ctaHref) : null;
+  const speed = Number(o.speedSec);
   return {
-    mode,
-    headline: clip(o.headline, 120, DEFAULT_HERO.headline),
-    subline: clip(o.subline, 220, DEFAULT_HERO.subline),
+    mode: o.mode === 'BANNER' ? 'BANNER' : 'SHOWCASE',
+    headline: clip(o.headline, 80, DEFAULT_HERO.headline),
+    subline: clip(o.subline, 180, DEFAULT_HERO.subline),
     ctaLabel: clip(o.ctaLabel, 30, DEFAULT_HERO.ctaLabel),
     ctaHref: cta || DEFAULT_HERO.ctaHref,
+    speedSec: Number.isFinite(speed) && speed >= 4 && speed <= 15 ? Math.round(speed) : DEFAULT_HERO.speedSec,
   };
 }
 
-/** The mode that is really shown: a photo or banner mode without any active slide falls back to the table. */
-export function effectiveMode(mode: HeroMode, activeSlides: number): HeroMode {
-  return mode !== 'TABLE' && activeSlides === 0 ? 'TABLE' : mode;
+export function effectiveMode(mode: HeroMode, banners: number, showcaseItems: number): ShownHero {
+  if (mode === 'BANNER') return banners > 0 ? 'BANNER' : 'STATIC';
+  return showcaseItems >= MIN_SHOWCASE ? 'SHOWCASE' : 'STATIC';
 }

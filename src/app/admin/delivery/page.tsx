@@ -14,12 +14,12 @@ export default async function Delivery({ searchParams }: { searchParams: Promise
   return (
     <div className="max-w-5xl">
       <h1 className="font-display text-4xl font-semibold">Delivery zones</h1>
-      <p className="mt-1 text-sm text-ink/60">Per state: whether you deliver there, the delivery estimate shown to customers, and an optional extra charge added once per order (on top of each product&apos;s own delivery charge). Rows that differ from the defaults (from the code / SERVICEABLE_STATES) are marked “edited”; set a row back to the default values to clear it.</p>
+      <p className="mt-1 text-sm text-ink/70">Per state: whether you deliver there, the delivery estimate shown to customers, and an optional extra charge added once per order (on top of each product&apos;s own delivery charge). Rows that differ from the defaults (from the code / SERVICEABLE_STATES) are marked “edited”; set a row back to the default values to clear it.</p>
       <Flash saved={saved} error={error} />
       <form action={saveDeliveryZonesAction} className="mt-6">
         <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-line/70">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="text-xs uppercase tracking-wide text-ink/60"><tr><th className="px-4 py-3">State</th><th>Deliver here</th><th>Min days</th><th>Max days</th><th>Extra charge per order (₹)</th></tr></thead>
+            <thead className="text-xs uppercase tracking-wide text-ink/70"><tr><th className="px-4 py-3">State</th><th>Deliver here</th><th>Min days</th><th>Max days</th><th>Extra charge per order (₹)</th></tr></thead>
             <tbody className="divide-y divide-line">
               {ordered.map((s) => {
                 const z = zones.get(s.code)!;
@@ -36,7 +36,7 @@ export default async function Delivery({ searchParams }: { searchParams: Promise
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-ink/60">Changes apply to new quotes and orders immediately; the chat assistant picks them up within 5 minutes.</p>
+        <p className="mt-3 text-xs text-ink/70">Changes apply to new quotes and orders immediately; the chat assistant picks them up within 5 minutes.</p>
         <button className="btn btn-primary mt-4">Save delivery zones</button>
       </form>
     </div>

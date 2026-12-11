@@ -80,13 +80,13 @@ export default function AssistantWidget() {
                 <p className={`max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 ${m.role === 'user' ? 'bg-brand-dark text-white' : 'bg-bone text-ink'}`}>{m.content}</p>
               </div>
             ))}
-            {busy && <p className="text-sm text-ink/50">Typing…</p>}
+            {busy && <p className="text-sm text-ink/65">Typing…</p>}
             {products.length > 0 && (
               <ul className="space-y-2">
                 {products.map((p) => (
                   <li key={p.slug}>
                     <Link href={`/product/${p.slug}`} className="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5 hover:border-brand-dark">
-                      <span><span className="block text-sm font-semibold">{p.name}</span><span className="text-xs text-ink/60">{p.category}{p.inStock ? '' : ' · Out of stock'}</span></span>
+                      <span><span className="block text-sm font-semibold">{p.name}</span><span className="text-xs text-ink/70">{p.category}{p.inStock ? '' : ' · Out of stock'}</span></span>
                       <span className="text-sm font-semibold text-brand-dark">from {formatINR(p.fromPricePaise)}</span>
                     </Link>
                   </li>

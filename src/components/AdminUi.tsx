@@ -13,7 +13,7 @@ export function Field({ name, label, value, hint, type = 'text', required, max, 
     <div>
       <label className="label" htmlFor={name}>{label}</label>
       <input id={name} name={name} type={type} defaultValue={value ?? undefined} required={required} maxLength={type === 'text' ? max : undefined} step={step} placeholder={placeholder} className="field" />
-      {hint && <p className="mt-1 text-xs text-ink/50">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-ink/65">{hint}</p>}
     </div>
   );
 }

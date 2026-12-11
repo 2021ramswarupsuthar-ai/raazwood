@@ -13,7 +13,7 @@ export default function BlogForm({ action, b = {}, submit }: { action: (fd: Form
       <div>
         <label className="label" htmlFor="body">Article</label>
         <textarea id="body" name="body" rows={18} defaultValue={b.body} required className="field font-mono text-sm" />
-        <p className="mt-1 text-xs text-ink/50">Blank line = new paragraph. Start a line with “## ” for a heading, “### ” for a sub-heading and “- ” for a bullet point. HTML is not allowed.</p>
+        <p className="mt-1 text-xs text-ink/65">Blank line = new paragraph. Start a line with “## ” for a heading, “### ” for a sub-heading and “- ” for a bullet point. HTML is not allowed.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field name="coverImage" label="Cover image URL (optional)" value={b.coverImage} max={500} placeholder="https://res.cloudinary.com/…" />

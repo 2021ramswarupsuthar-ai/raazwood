@@ -62,13 +62,13 @@ export default function SearchBox({ className = '' }: { className?: string }) {
         aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
         className="field !rounded-full !py-2 !pl-9 text-sm"
       />
-      <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink/50" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink/65" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
       {show && (
         <ul id={listId} role="listbox" className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-xl bg-white text-sm shadow-card ring-1 ring-line">
-          {items.length === 0 ? <li className="px-4 py-3 text-ink/60">No matches. Press Enter to search all.</li> : items.map((it, i) => (
+          {items.length === 0 ? <li className="px-4 py-3 text-ink/70">No matches. Press Enter to search all.</li> : items.map((it, i) => (
             <li key={it.slug} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
               <a href={`/product/${it.slug}`} className={`flex justify-between gap-3 px-4 py-2.5 hover:bg-bone ${i === active ? 'bg-bone' : ''}`} onClick={() => setOpen(false)}>
-                <span><span className="font-medium">{it.name}</span><span className="block text-xs text-ink/60">{it.category}</span></span>
+                <span><span className="font-medium">{it.name}</span><span className="block text-xs text-ink/70">{it.category}</span></span>
                 <span className="whitespace-nowrap text-ink/70">{formatINR(it.fromPricePaise)}</span>
               </a>
             </li>

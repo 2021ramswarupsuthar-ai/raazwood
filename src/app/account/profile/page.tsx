@@ -13,7 +13,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
       <form action={saveProfileAction} className="mt-6 space-y-4 rounded-2xl bg-white p-6 ring-1 ring-line/70">
         <div><label className="label" htmlFor="name">Full name</label><input id="name" name="name" defaultValue={c.name} required maxLength={80} autoComplete="name" className="field" /></div>
         <div><label className="label" htmlFor="email">Email (optional, for order updates)</label><input id="email" name="email" type="email" defaultValue={c.email ?? ''} maxLength={120} autoComplete="email" className="field" /></div>
-        <div><p className="label">Mobile number</p><p className="text-sm">+91 {c.phone} <span className="text-ink/60">(your login, cannot be changed here)</span></p></div>
+        <div><p className="label">Mobile number</p><p className="text-sm">+91 {c.phone} <span className="text-ink/70">(your login, cannot be changed here)</span></p></div>
         <button className="btn btn-primary">Save profile</button>
       </form>
     </div>

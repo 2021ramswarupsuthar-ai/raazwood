@@ -27,19 +27,19 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
 
       <section className="mt-6 rounded-2xl bg-white p-5 ring-1 ring-line/70 text-sm">
         <h2 className="font-display text-xl font-semibold">Orders ({c.orders.length})</h2>
-        {c.orders.length === 0 ? <p className="mt-2 text-ink/60">No orders.</p> : (
+        {c.orders.length === 0 ? <p className="mt-2 text-ink/70">No orders.</p> : (
           <ul className="mt-2 divide-y divide-line">{c.orders.map((o) => (<li key={o.id} className="flex justify-between gap-3 py-2"><Link href={`/admin/orders/${o.id}`} className="text-brand-dark underline">{o.createdAt.toLocaleDateString('en-IN')} · {o.publicId.slice(0, 10)}</Link><span>{STATUS_LABEL[o.status as Status]} · {formatINR(o.totalPaise)}</span></li>))}</ul>
         )}
       </section>
 
       <section className="mt-4 rounded-2xl bg-white p-5 ring-1 ring-line/70 text-sm">
         <h2 className="font-display text-xl font-semibold">Saved addresses</h2>
-        {c.addresses.length === 0 ? <p className="mt-2 text-ink/60">None.</p> : <ul className="mt-2 space-y-2">{c.addresses.map((a) => <li key={a.id}>{a.name}, {a.line1}{a.line2 ? `, ${a.line2}` : ''}, {a.city}, {stateByCode(a.stateCode)?.name} {a.pincode} · {a.phone}{a.isDefault ? ' (default)' : ''}</li>)}</ul>}
+        {c.addresses.length === 0 ? <p className="mt-2 text-ink/70">None.</p> : <ul className="mt-2 space-y-2">{c.addresses.map((a) => <li key={a.id}>{a.name}, {a.line1}{a.line2 ? `, ${a.line2}` : ''}, {a.city}, {stateByCode(a.stateCode)?.name} {a.pincode} · {a.phone}{a.isDefault ? ' (default)' : ''}</li>)}</ul>}
       </section>
 
       <section className="mt-4 rounded-2xl bg-white p-5 ring-1 ring-line/70 text-sm">
         <h2 className="font-display text-xl font-semibold">Reviews</h2>
-        {c.reviews.length === 0 ? <p className="mt-2 text-ink/60">None.</p> : <ul className="mt-2 space-y-1">{c.reviews.map((r) => <li key={r.id}>{r.product.name}: {r.rating}★ “{r.title}” ({r.status.toLowerCase()})</li>)}</ul>}
+        {c.reviews.length === 0 ? <p className="mt-2 text-ink/70">None.</p> : <ul className="mt-2 space-y-1">{c.reviews.map((r) => <li key={r.id}>{r.product.name}: {r.rating}★ “{r.title}” ({r.status.toLowerCase()})</li>)}</ul>}
       </section>
     </div>
   );

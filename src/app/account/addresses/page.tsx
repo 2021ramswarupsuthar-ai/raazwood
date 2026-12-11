@@ -23,9 +23,9 @@ export default async function Addresses({ searchParams }: { searchParams: Promis
                   <p className="font-semibold">{a.name} {a.isDefault && <span className="ml-2 rounded-full bg-brand/20 px-2 py-0.5 text-xs text-brand-dark">Default</span>}</p>
                   <p>{a.line1}{a.line2 ? `, ${a.line2}` : ''}</p>
                   <p>{a.city}, {stateByCode(a.stateCode)?.name} {a.pincode}</p>
-                  <p className="text-ink/60">+91 {a.phone}</p>
+                  <p className="text-ink/70">+91 {a.phone}</p>
                 </div>
-                <form action={deleteAddressAction.bind(null, a.id)}><button className="text-sm text-ink/60 underline hover:text-red-700">Delete</button></form>
+                <form action={deleteAddressAction.bind(null, a.id)}><button className="text-sm text-ink/70 underline hover:text-red-700">Delete</button></form>
               </div>
               <details className="mt-3">
                 <summary className="cursor-pointer text-sm font-medium text-brand-dark">Edit</summary>

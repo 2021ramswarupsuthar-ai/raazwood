@@ -22,7 +22,7 @@ export default function OrderList({ orders }: { orders: O[] }) {
           <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm">
             <div>
               <p className="font-medium">{o.items.map((i) => `${i.productName}${i.qty > 1 ? ` × ${i.qty}` : ''}`).join(', ')}</p>
-              <p className="text-ink/60">{o.createdAt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · <span className="font-mono text-xs">{o.publicId.slice(0, 10)}</span></p>
+              <p className="text-ink/70">{o.createdAt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · <span className="font-mono text-xs">{o.publicId.slice(0, 10)}</span></p>
             </div>
             <div className="flex items-center gap-4">
               <span className={`rounded-full px-3 py-1 text-xs font-semibold ${isPaidStatus(s) ? 'bg-green-50 text-green-800' : s === 'PENDING_PAYMENT' ? 'bg-amber-50 text-amber-900' : 'bg-bone text-ink/70'}`}>{STATUS_LABEL[s]}</span>

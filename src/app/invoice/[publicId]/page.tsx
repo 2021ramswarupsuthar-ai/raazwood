@@ -32,21 +32,21 @@ export default async function Invoice({ params }: { params: Promise<{ publicId: 
             <p className="mt-1">GSTIN: {STORE.gstin || '(not set)'} · State: {sellerState?.name} ({sellerState?.gst})</p>
           </div>
           <dl className="text-right">
-            <div><dt className="inline text-ink/60">Invoice no: </dt><dd className="inline font-semibold">{o.invoiceNo}</dd></div>
-            <div><dt className="inline text-ink/60">Date: </dt><dd className="inline">{o.invoiceDate?.toLocaleDateString('en-IN')}</dd></div>
-            <div><dt className="inline text-ink/60">Order: </dt><dd className="inline font-mono text-xs">{o.publicId}</dd></div>
+            <div><dt className="inline text-ink/70">Invoice no: </dt><dd className="inline font-semibold">{o.invoiceNo}</dd></div>
+            <div><dt className="inline text-ink/70">Date: </dt><dd className="inline">{o.invoiceDate?.toLocaleDateString('en-IN')}</dd></div>
+            <div><dt className="inline text-ink/70">Order: </dt><dd className="inline font-mono text-xs">{o.publicId}</dd></div>
           </dl>
         </header>
         <section className="grid gap-6 border-b border-line py-6 sm:grid-cols-2">
-          <div><p className="text-ink/60">Billed / shipped to</p><p className="font-semibold">{o.customerName}</p><p>{o.addressLine1}{o.addressLine2 ? `, ${o.addressLine2}` : ''}</p><p>{o.city}, {buyerState?.name} {o.pincode}</p><p>Mobile: {o.phone}</p></div>
-          <div><p className="text-ink/60">Place of supply</p><p className="font-semibold">{buyerState?.name} ({buyerState?.gst})</p><p className="text-ink/60">{kind === 'INTRA' ? 'Intra-state supply (CGST + SGST)' : 'Inter-state supply (IGST)'}</p></div>
+          <div><p className="text-ink/70">Billed / shipped to</p><p className="font-semibold">{o.customerName}</p><p>{o.addressLine1}{o.addressLine2 ? `, ${o.addressLine2}` : ''}</p><p>{o.city}, {buyerState?.name} {o.pincode}</p><p>Mobile: {o.phone}</p></div>
+          <div><p className="text-ink/70">Place of supply</p><p className="font-semibold">{buyerState?.name} ({buyerState?.gst})</p><p className="text-ink/70">{kind === 'INTRA' ? 'Intra-state supply (CGST + SGST)' : 'Inter-state supply (IGST)'}</p></div>
         </section>
         <div className="overflow-x-auto">
           <table className="mt-6 w-full min-w-[640px] text-left">
-            <thead className="text-xs uppercase tracking-wide text-ink/60"><tr><th className="py-2">Item</th><th>HSN</th><th className="text-right">Qty</th><th className="text-right">Taxable</th><th className="text-right">GST %</th>{kind === 'INTRA' ? (<><th className="text-right">CGST</th><th className="text-right">SGST</th></>) : <th className="text-right">IGST</th>}<th className="text-right">Amount</th></tr></thead>
+            <thead className="text-xs uppercase tracking-wide text-ink/70"><tr><th className="py-2">Item</th><th>HSN</th><th className="text-right">Qty</th><th className="text-right">Taxable</th><th className="text-right">GST %</th>{kind === 'INTRA' ? (<><th className="text-right">CGST</th><th className="text-right">SGST</th></>) : <th className="text-right">IGST</th>}<th className="text-right">Amount</th></tr></thead>
             <tbody className="divide-y divide-line">
               {rows.map(({ it, s, net }) => (
-                <tr key={it.id}><td className="py-2.5">{it.productName} <span className="text-ink/60">({it.variantLabel})</span>{it.discountPaise > 0 && <span className="block text-xs text-ink/60">{formatINR(it.lineTotalPaise)} less coupon discount {formatINR(it.discountPaise)}</span>}</td><td>{it.hsn}</td><td className="text-right">{it.qty}</td><td className="text-right">{formatINR(s.taxable)}</td><td className="text-right">{it.gstRate}%</td>{kind === 'INTRA' ? (<><td className="text-right">{formatINR(s.cgst)}</td><td className="text-right">{formatINR(s.sgst)}</td></>) : <td className="text-right">{formatINR(s.igst)}</td>}<td className="text-right font-medium">{formatINR(net)}</td></tr>
+                <tr key={it.id}><td className="py-2.5">{it.productName} <span className="text-ink/70">({it.variantLabel})</span>{it.discountPaise > 0 && <span className="block text-xs text-ink/70">{formatINR(it.lineTotalPaise)} less coupon discount {formatINR(it.discountPaise)}</span>}</td><td>{it.hsn}</td><td className="text-right">{it.qty}</td><td className="text-right">{formatINR(s.taxable)}</td><td className="text-right">{it.gstRate}%</td>{kind === 'INTRA' ? (<><td className="text-right">{formatINR(s.cgst)}</td><td className="text-right">{formatINR(s.sgst)}</td></>) : <td className="text-right">{formatINR(s.igst)}</td>}<td className="text-right font-medium">{formatINR(net)}</td></tr>
               ))}
               {o.shippingPaise > 0 && (<tr><td className="py-2.5" colSpan={kind === 'INTRA' ? 7 : 6}>Delivery charges (incl. GST)</td><td className="text-right font-medium">{formatINR(o.shippingPaise)}</td></tr>)}
             </tbody>
@@ -58,7 +58,7 @@ export default async function Invoice({ params }: { params: Promise<{ publicId: 
           {kind === 'INTRA' ? (<><div className="flex justify-between"><dt>CGST</dt><dd>{formatINR(o.cgstPaise)}</dd></div><div className="flex justify-between"><dt>SGST</dt><dd>{formatINR(o.sgstPaise)}</dd></div></>) : (<div className="flex justify-between"><dt>IGST</dt><dd>{formatINR(o.igstPaise)}</dd></div>)}
           <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><dt>Invoice total</dt><dd>{formatINR(o.totalPaise)}</dd></div>
         </dl>
-        <p className="mt-8 text-xs text-ink/60">This is a computer-generated invoice. Prices are inclusive of GST. Please verify GSTIN, HSN codes and rates with your CA before relying on this format for filing.</p>
+        <p className="mt-8 text-xs text-ink/70">This is a computer-generated invoice. Prices are inclusive of GST. Please verify GSTIN, HSN codes and rates with your CA before relying on this format for filing.</p>
       </article>
     </div>
   );

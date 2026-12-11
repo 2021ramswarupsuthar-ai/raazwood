@@ -21,6 +21,9 @@ const ICON: Record<string, string> = {
   truck: 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 18.5v.01M17 18.5v.01',
   log: 'M6 3h9l4 4v14H6V3Zm3 8h7M9 15h7',
   out: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
+  shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3Z',
+  chat: 'M4 5h16v11H9l-5 4V5Z',
+  shop: 'M4 9l1-5h14l1 5M5 9v11h14V9M9 20v-6h6v6',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
 };
 
@@ -28,7 +31,7 @@ export function Icon({ name }: { name: string }) {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0"><path d={ICON[name]} /></svg>;
 }
 
-export default function AdminNav({ counts, email, logout }: { counts: { utr: number; reviews: number }; email: string; logout: React.ReactNode }) {
+export default function AdminNav({ counts, email, logout }: { counts: { utr: number; reviews: number; claims: number; leads: number }; email: string; logout: React.ReactNode }) {
   const path = usePathname() ?? '';
   const [open, setOpen] = useState(false);
   const groups: Group[] = [
@@ -38,6 +41,8 @@ export default function AdminNav({ counts, email, logout }: { counts: { utr: num
       { href: '/admin/payments', label: 'Payments', icon: 'pay' },
       { href: '/admin/customers', label: 'Customers', icon: 'users' },
       { href: '/admin/coupons', label: 'Coupons', icon: 'tag' },
+      { href: '/admin/claims', label: 'Claims', icon: 'shield', badge: counts.claims },
+      { href: '/admin/leads', label: 'Enquiries', icon: 'chat', badge: counts.leads },
     ] },
     { title: 'Catalog', items: [
       { href: '/admin/products', label: 'Products', icon: 'box' },
@@ -48,6 +53,7 @@ export default function AdminNav({ counts, email, logout }: { counts: { utr: num
       { href: '/admin/hero', label: 'Homepage hero', icon: 'image' },
       { href: '/admin/blog', label: 'Blog / guides', icon: 'pen' },
       { href: '/admin/delivery', label: 'Delivery zones', icon: 'truck' },
+      { href: '/admin/store', label: 'Store details', icon: 'shop' },
       { href: '/admin/audit', label: 'Audit log', icon: 'log' },
     ] },
   ];
@@ -95,7 +101,7 @@ export default function AdminNav({ counts, email, logout }: { counts: { utr: num
       <div className="sticky top-0 z-30 flex h-14 items-center justify-between bg-walnut px-4 text-bone lg:hidden">
         <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="inline-flex items-center gap-2 text-sm font-medium"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg> Menu</button>
         <span className="font-display text-lg font-semibold">Raazwood <span className="text-xs font-sans text-brand">Admin</span></span>
-        {counts.utr + counts.reviews > 0 ? <span className="grid h-6 min-w-6 place-items-center rounded-full bg-amber-400 px-1.5 text-xs font-bold text-walnut">{counts.utr + counts.reviews}</span> : <span className="w-6" />}
+        {counts.utr + counts.reviews + counts.claims + counts.leads > 0 ? <span className="grid h-6 min-w-6 place-items-center rounded-full bg-amber-400 px-1.5 text-xs font-bold text-walnut">{counts.utr + counts.reviews + counts.claims + counts.leads}</span> : <span className="w-6" />}
       </div>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Admin menu">

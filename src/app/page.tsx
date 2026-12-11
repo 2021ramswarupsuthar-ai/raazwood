@@ -1,175 +1,187 @@
-import Link from 'next/link';
 import Image from 'next/image';
-import IntroOverlay from '@/components/IntroOverlay';
-import TableHero from '@/components/TableHero';
-import Reveal from '@/components/Reveal';
-import ProductCard from '@/components/ProductCard';
-import PincodeChecker from '@/components/PincodeChecker';
-import JsonLd from '@/components/JsonLd';
-import { getCategories, listProducts } from '@/server/catalog';
-import { faqJsonLd } from '@/lib/seo';
-import { FAQS } from '@/config/faq';
-import UspStrip from '@/components/UspStrip';
-import { prisma } from '@/server/db';
-import HeroCarousel from '@/components/HeroCarousel';
+import Link from 'next/link';
+import ShowcaseHero from '@/components/hero/ShowcaseHero';
+import BannerHero from '@/components/hero/BannerHero';
+import StaticHero from '@/components/hero/StaticHero';
+import ProductRail from '@/components/ProductRail';
+import TrustStrip, { trustItems } from '@/components/TrustStrip';
+import Stars from '@/components/Stars';
+import { getCategories, getPublicCoupons, getRecentReviews, listProducts } from '@/server/catalog';
 import { getHeroForHome } from '@/server/hero';
+import { getStoreInfo, policyLines } from '@/server/store-info';
+import { prisma } from '@/server/db';
+import { normalizeHero } from '@/lib/hero';
+import { formatINR } from '@/lib/money';
+import { modelForCategory, renderUrl } from '@/lib/showcase';
 import { STORE } from '@/config/store';
 
 export const revalidate = 3600;
 
-const FAQ = FAQS.slice(0, 4).concat(FAQS.filter((f) => f.q.startsWith('How can I pay')));
-
-
-const POINTS = [
-  { t: 'Solid sheesham wood', d: 'Real wood, not veneer-on-board. Each piece lists its material, finish and dimensions.' },
-  { t: 'Delivered across India', d: 'See delivery charge and estimated time for your pincode before you pay.' },
-  { t: 'Secure UPI payments', d: 'Pay with any UPI app. Your order is confirmed automatically.' },
-  { t: 'Help on WhatsApp', d: 'Questions on size, finish or custom orders? Talk to our team directly.' },
-];
-
 export default async function Home() {
-  const [hero, cats, featured, guides] = await Promise.all([
+  const [hero, cats, bestsellers, fresh, coupons, reviews, guides, info] = await Promise.all([
     getHeroForHome().catch(() => null),
     getCategories().catch(() => []),
-    listProducts({ featured: true, take: 8 }).catch(() => []),
-    prisma.blogPost.findMany({ where: { isPublished: true }, orderBy: { publishedAt: 'desc' }, take: 3, select: { id: true, slug: true, title: true, excerpt: true, coverImage: true } }).catch(() => []),
+    listProducts({ bestseller: true, take: 4 }).catch(() => []),
+    listProducts({ newOnly: true, sort: 'new' }).catch(() => []),
+    getPublicCoupons().catch(() => []),
+    getRecentReviews(3).catch(() => []),
+    prisma.blogPost.findMany({ where: { isPublished: true }, orderBy: { publishedAt: 'desc' }, take: 3, select: { id: true, slug: true, title: true, excerpt: true } }).catch(() => []),
+    getStoreInfo(),
   ]);
-  const wa = `https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent('Hello Raazwood, I would like help choosing furniture.')}`;
-  const items = ['Solid sheesham wood', 'Delivered across India', 'Pay securely by UPI', 'Made to last generations', 'Custom sizes on request'];
+  const settings = hero?.settings ?? normalizeHero(undefined);
+  // a product appears in one row only
+  const shown = new Set(bestsellers.map((p) => p.id));
+  const launches = fresh.filter((p) => !shown.has(p.id)).slice(0, 4);
+  const wa = `https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent('Hello Raazwood, I would like to ask about a custom piece.')}`;
 
   return (
     <>
-      {hero && hero.mode !== 'TABLE' ? (
-        <HeroCarousel variant={hero.mode === 'PRODUCTS' ? 'products' : 'banner'} slides={hero.slides} headline={hero.settings.headline} subline={hero.settings.subline} ctaLabel={hero.settings.ctaLabel} ctaHref={hero.settings.ctaHref} />
+      {hero?.mode === 'SHOWCASE' ? (
+        <ShowcaseHero items={hero.showcase} headline={settings.headline} subline={settings.subline} speedSec={settings.speedSec} />
+      ) : hero?.mode === 'BANNER' ? (
+        <BannerHero slides={hero.banners} headline={settings.headline} ctaLabel={settings.ctaLabel} ctaHref={settings.ctaHref} speedSec={settings.speedSec} />
       ) : (
-        <>
-          <IntroOverlay />
-          <TableHero />
-        </>
+        <StaticHero headline={settings.headline} subline={settings.subline} ctaLabel={settings.ctaLabel} ctaHref={settings.ctaHref} />
       )}
 
-      <div className="overflow-hidden border-y border-line bg-walnut py-4 text-brand" aria-hidden="true">
-        <div className="marquee font-display text-xl uppercase tracking-[0.25em]">
-          {[...items, ...items, ...items, ...items].map((t, i) => (<span key={i} className="flex items-center gap-12 whitespace-nowrap">{t}<span className="text-brand/50">◆</span></span>))}
-        </div>
+      <div className="border-y border-line bg-white py-6">
+        <div className="container-x"><TrustStrip items={trustItems(policyLines(info))} /></div>
       </div>
 
-      <section className="container-x -mt-px pt-8" aria-label="Our promises"><UspStrip /></section>
-
       {cats.length > 0 && (
-        <section className="container-x pt-16" aria-labelledby="cats">
-          <Reveal><p className="eyebrow">Shop by room</p><h2 id="cats" className="h-display mt-2 text-4xl md:text-5xl">Find your piece</h2></Reveal>
-          <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {cats.map((c, i) => (
-              <Reveal as="li" key={c.id} delay={i * 80}>
-                <Link href={`/c/${c.slug}`} className="pcard group relative block aspect-[5/4] overflow-hidden rounded-2xl bg-walnut">
-                  <Image src={c.image ?? '/images/placeholder.svg'} alt="" fill sizes="(min-width:1024px) 33vw, 90vw" className="object-cover opacity-70" unoptimized={(c.image ?? '/images/placeholder.svg').endsWith('.svg')} />
-                  <div className="absolute inset-0 bg-gradient-to-t from-walnut/90 via-walnut/30 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 p-5 text-bone">
-                    <h3 className="font-display text-3xl font-semibold">{c.name}</h3>
-                    <span className="mt-1 inline-flex items-center gap-2 text-sm text-brand transition group-hover:gap-3">Explore <span aria-hidden="true">→</span></span>
-                  </div>
-                </Link>
-              </Reveal>
-            ))}
-          </ul>
+        <section className="section" aria-labelledby="cats">
+          <div className="container-x">
+            <h2 id="cats" className="h-section">Shop by category</h2>
+            <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              {cats.map((c, i) => (
+                <li key={c.id} className={i === 0 ? 'col-span-2 lg:row-span-2' : i === cats.length - 1 && cats.length === 6 ? 'col-span-2 lg:col-span-4' : ''}>
+                  <Link href={`/c/${c.slug}`} className="pcard group flex h-full flex-col rounded-3xl bg-sand p-4 transition hover:shadow-lift">
+                    <span className={`relative block w-full flex-1 ${i === 0 ? 'min-h-52 lg:min-h-[22rem]' : 'min-h-28 sm:min-h-36'}`}>
+                      <Image src={c.image || renderUrl(modelForCategory(c.slug))} alt="" fill sizes={i === 0 ? '(min-width:1024px) 600px, 100vw' : '(min-width:1024px) 300px, 50vw'} className="object-contain" />
+                    </span>
+                    <span className="mt-2 flex items-center justify-between gap-2">
+                      <span className={`font-semibold ${i === 0 ? 'text-xl' : 'text-sm sm:text-base'}`}>{c.name}</span>
+                      <span aria-hidden="true" className="text-brand-dark transition group-hover:translate-x-1">→</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
       )}
 
-      {featured.length > 0 && (
-        <section className="container-x pt-24" aria-labelledby="feat">
-          <Reveal className="flex items-end justify-between gap-4">
-            <div><p className="eyebrow">Bestsellers</p><h2 id="feat" className="h-display mt-2 text-4xl md:text-5xl">Loved by our customers</h2></div>
-            <Link href="/shop" className="btn btn-ghost hidden sm:inline-flex">View all</Link>
-          </Reveal>
-          <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {featured.map((p, i) => (<Reveal as="li" key={p.id} delay={(i % 4) * 90}><ProductCard p={p} /></Reveal>))}
-          </ul>
-        </section>
-      )}
+      <div className="bg-white"><ProductRail id="best" title="Best sellers" href="/shop" linkLabel="All furniture" items={bestsellers} badge="Best seller" /></div>
+      <ProductRail id="new" title="New launches" subtitle="Added in the last two months" href="/shop?sort=new" linkLabel="See all new" items={launches} badge="New" />
 
-      <section className="container-x pt-24" aria-labelledby="why">
-        <Reveal><p className="eyebrow">Why Raazwood</p><h2 id="why" className="h-display mt-2 text-4xl md:text-5xl">Furniture you can trust</h2></Reveal>
-        <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {POINTS.map((p, i) => (
-            <Reveal as="li" key={p.t} delay={i * 90} className="rounded-2xl bg-white p-6 shadow-card ring-1 ring-line/70">
-              <span className="font-display text-5xl text-brand">0{i + 1}</span>
-              <h3 className="mt-3 font-display text-2xl font-semibold">{p.t}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-ink/70">{p.d}</p>
-            </Reveal>
-          ))}
-        </ul>
-      </section>
-
-      <section className="container-x pt-24" aria-labelledby="custom">
-        <Reveal>
-          <div className="grid overflow-hidden rounded-3xl bg-walnut text-bone md:grid-cols-2">
-            <div className="p-8 sm:p-12">
-              <p className="eyebrow !text-brand">Made for your space</p>
-              <h2 id="custom" className="h-display mt-2 text-4xl md:text-5xl">Need a custom size or finish?</h2>
-              <p className="mt-4 max-w-md text-bone/75">Tell us the size, polish and fabric you want. Our team will share options and a price on WhatsApp, usually the same day.</p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <a href={wa} target="_blank" rel="noopener noreferrer" className="btn btn-light">Chat on WhatsApp</a>
-                <Link href="/faq" className="btn !border !border-bone/30 text-bone hover:bg-white/10">Read the FAQ</Link>
+      {coupons.length > 0 && (
+        <section className="section" aria-labelledby="offers">
+          <div className="container-x">
+            <div className="rounded-3xl bg-walnut p-6 text-bone sm:p-10">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <h2 id="offers" className="h-section">Best offers</h2>
+                <Link href="/offers" className="text-sm font-semibold text-brand-light underline-offset-4 hover:underline">Offer terms →</Link>
               </div>
-            </div>
-            <div className="hero-bg grid min-h-56 place-items-center p-8">
-              <ul className="space-y-3 text-sm text-bone/85">
-                {['Choose your size and polish', 'Share a photo or measurements', 'Get a quote and delivery estimate', 'Pay by UPI and track your order'].map((t, i) => (
-                  <li key={t} className="flex items-center gap-3"><span className="grid h-7 w-7 place-items-center rounded-full bg-brand text-xs font-bold text-walnut">{i + 1}</span>{t}</li>
+              <ul className="mt-6 grid gap-4 md:grid-cols-3">
+                {coupons.slice(0, 3).map((c) => (
+                  <li key={c.code} className="rounded-2xl border border-dashed border-brand/50 p-5">
+                    <p className="text-3xl font-semibold text-white">{c.kind === 'PERCENT' ? `${c.value}% off` : `${formatINR(c.value)} off`}</p>
+                    <p className="mt-1 text-sm text-bone/75">
+                      {c.minOrderPaise > 0 ? `On orders above ${formatINR(c.minOrderPaise)}` : 'On any order'}
+                      {c.kind === 'PERCENT' && c.maxDiscountPaise ? `, up to ${formatINR(c.maxDiscountPaise)}` : ''}
+                      {c.endsAt ? `. Valid until ${c.endsAt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}
+                    </p>
+                    <p className="mt-4 inline-block rounded-lg bg-white/10 px-3 py-1.5 font-mono text-sm tracking-wider text-white">{c.code}</p>
+                  </li>
                 ))}
               </ul>
             </div>
           </div>
-        </Reveal>
-      </section>
-
-      {guides.length > 0 && (
-        <section className="container-x pt-24" aria-labelledby="guides">
-          <Reveal className="flex items-end justify-between gap-4">
-            <div><p className="eyebrow">Guides</p><h2 id="guides" className="h-display mt-2 text-4xl md:text-5xl">Before you buy</h2></div>
-            <Link href="/blog" className="btn btn-ghost hidden sm:inline-flex">All guides</Link>
-          </Reveal>
-          <ul className="mt-8 grid gap-5 md:grid-cols-3">
-            {guides.map((g, i) => (
-              <Reveal as="li" key={g.id} delay={i * 80}>
-                <Link href={`/blog/${g.slug}`} className="pcard group flex h-full flex-col overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-line/70 transition hover:-translate-y-1 hover:shadow-lift hover:ring-brand">
-                  <div className="relative aspect-[16/9] bg-bone"><Image src={g.coverImage || '/images/placeholder.svg'} alt="" fill sizes="(min-width:768px) 33vw, 90vw" className="object-cover" unoptimized={(g.coverImage || '/images/placeholder.svg').endsWith('.svg')} /></div>
-                  <div className="p-5"><h3 className="font-display text-2xl font-semibold leading-snug">{g.title}</h3>{g.excerpt && <p className="mt-2 text-sm text-ink/70">{g.excerpt}</p>}<span className="mt-3 inline-block text-sm font-semibold text-brand-dark">Read guide →</span></div>
-                </Link>
-              </Reveal>
-            ))}
-          </ul>
         </section>
       )}
 
-      <section id="delivery" className="mt-24 bg-walnut py-20 text-bone" aria-labelledby="deliv">
-        <div className="container-x grid items-center gap-10 md:grid-cols-2">
-          <Reveal>
-            <p className="eyebrow !text-brand">Delivery</p>
-            <h2 id="deliv" className="h-display mt-2 text-4xl md:text-5xl">Delivered to your doorstep, wherever you are</h2>
-            <p className="mt-4 max-w-md text-bone/75">Hyderabad, Bengaluru, Chennai, Kochi and across India. Enter your pincode to see charges and estimated delivery time.</p>
-            <div className="mt-6 flex flex-wrap gap-2 text-sm">
-              {['hyderabad', 'bengaluru', 'chennai', 'kochi'].map((c) => (<Link key={c} href={`/furniture-in/${c}`} className="rounded-full border border-brand/40 px-4 py-1.5 capitalize text-brand hover:bg-brand hover:text-walnut">{c}</Link>))}
-            </div>
-          </Reveal>
-          <Reveal delay={120}><div className="rounded-2xl bg-white/5 p-6 ring-1 ring-white/10"><PincodeChecker dark /></div></Reveal>
+      <section className="section bg-white" aria-labelledby="maker">
+        <div className="container-x grid items-center gap-10 lg:grid-cols-2">
+          <div className="relative aspect-[4/3] rounded-3xl bg-sand">
+            <Image src="/renders/coffee-table.webp" alt="Sheesham coffee table (illustrative 3D render)" fill sizes="(min-width:1024px) 600px, 100vw" className="object-contain p-6" />
+          </div>
+          <div>
+            <p className="eyebrow">The maker</p>
+            <h2 id="maker" className="h-section mt-2">{STORE.legalName}</h2>
+            <p className="mt-4 max-w-xl leading-relaxed text-ink/75">
+              {info.aboutStory || `Raazwood is the online store of ${STORE.legalName}, a Rajasthan furniture business working in solid sheesham wood. Each product page lists the material, finish and size, and you see the delivery charge for your pincode before you pay.`}
+            </p>
+            <dl className="mt-6 grid gap-4 sm:grid-cols-3">
+              {[['Material', 'Solid sheesham (Indian rosewood)'], ['Ships from', 'Rajasthan, to all of India'], ['Billing', 'GST invoice on every order']].map(([k, v]) => (
+                <div key={k} className="border-t border-line pt-3"><dt className="text-xs uppercase tracking-wider text-ink/70">{k}</dt><dd className="mt-1 text-sm font-medium">{v}</dd></div>
+              ))}
+            </dl>
+            <Link href="/about" className="btn btn-ghost mt-8">About us</Link>
+          </div>
         </div>
       </section>
 
-      <section className="container-x max-w-3xl pt-24" aria-labelledby="faq">
-        <Reveal><p className="eyebrow">Questions</p><h2 id="faq" className="h-display mt-2 text-4xl md:text-5xl">Good to know</h2></Reveal>
-        <div className="mt-8 divide-y divide-line rounded-2xl bg-white ring-1 ring-line/70">
-          {FAQ.map((f) => (
-            <details key={f.q} className="group px-5 py-4">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">{f.q}<span className="text-brand-dark transition group-open:rotate-45" aria-hidden="true">+</span></summary>
-              <p className="mt-3 text-sm leading-relaxed text-ink/75">{f.a}</p>
-            </details>
-          ))}
+      <section className="section" aria-labelledby="reviews">
+        <div className="container-x">
+          <h2 id="reviews" className="h-section">What buyers say</h2>
+          {reviews.length === 0 ? (
+            <div className="card mt-6 p-8 text-center">
+              <p className="font-semibold">No reviews yet</p>
+              <p className="mx-auto mt-1 max-w-md text-sm text-ink/65">Only reviews written by customers and checked by our team are shown here. Bought from us? Open your product page and tell others how it is.</p>
+            </div>
+          ) : (
+            <ul className="mt-6 grid gap-4 md:grid-cols-3">
+              {reviews.map((r) => (
+                <li key={r.id} className="card flex flex-col p-6">
+                  <div className="flex items-center justify-between gap-2">
+                    <Stars value={r.rating} />
+                    {r.verified && <span className="chip bg-green-50 text-green-800">Verified purchase</span>}
+                  </div>
+                  <p className="mt-3 font-semibold">{r.title}</p>
+                  <p className="mt-1 line-clamp-4 text-sm leading-relaxed text-ink/75">{r.body}</p>
+                  <p className="mt-auto pt-4 text-xs text-ink/70">{r.authorName}{r.city ? `, ${r.city}` : ''} · <Link href={`/product/${r.product.slug}`} className="underline">{r.product.name}</Link></p>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        <p className="mt-6 text-center"><Link href="/faq" className="btn btn-ghost">All questions</Link></p>
       </section>
-      <JsonLd data={faqJsonLd(FAQ)} />
+
+      <section className="container-x" aria-labelledby="custom">
+        <div className="grid items-center gap-6 rounded-3xl bg-sand p-6 sm:p-10 md:grid-cols-[1fr_auto]">
+          <div>
+            <h2 id="custom" className="h-section">Custom size, or furnishing a hotel?</h2>
+            <p className="mt-2 max-w-xl text-ink/70">Share the size, finish and quantity, with a reference photo if you have one. We reply with options and a price.</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/custom-furniture" className="btn btn-primary">Custom order</Link>
+            <Link href="/bulk-orders" className="btn btn-ghost">Bulk enquiry</Link>
+            <a href={wa} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">WhatsApp us</a>
+          </div>
+        </div>
+      </section>
+
+      {guides.length > 0 && (
+        <section className="section" aria-labelledby="guides">
+          <div className="container-x">
+            <div className="flex items-end justify-between gap-4">
+              <h2 id="guides" className="h-section">Buying guides</h2>
+              <Link href="/blog" className="link text-sm">All guides →</Link>
+            </div>
+            <ul className="mt-6 grid gap-4 md:grid-cols-3">
+              {guides.map((g) => (
+                <li key={g.id}>
+                  <Link href={`/blog/${g.slug}`} className="card block h-full p-6 transition hover:shadow-lift">
+                    <h3 className="font-semibold leading-snug">{g.title}</h3>
+                    {g.excerpt && <p className="mt-2 text-sm text-ink/65">{g.excerpt}</p>}
+                    <span className="link mt-4 inline-block text-sm">Read →</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
     </>
   );
 }

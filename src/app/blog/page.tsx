@@ -32,7 +32,7 @@ export default async function Blog() {
                   <div className="p-5">
                     <h2 className="font-display text-2xl font-semibold leading-snug">{p.title}</h2>
                     {p.excerpt && <p className="mt-2 text-sm text-ink/70">{p.excerpt}</p>}
-                    <p className="mt-3 text-xs text-ink/60">{p.publishedAt?.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · {readingMinutes(p.body)} min read</p>
+                    <p className="mt-3 text-xs text-ink/70">{p.publishedAt?.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · {readingMinutes(p.body)} min read</p>
                   </div>
                 </Link>
               </li>

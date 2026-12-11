@@ -5,8 +5,8 @@ export const metadata: Metadata = { title: 'Your cart', robots: { index: false, 
 
 export default function CartPage() {
   return (
-    <div className="container-x py-12">
-      <h1 className="h-display text-4xl md:text-5xl">Your cart</h1>
+    <div className="container-x py-10">
+      <h1 className="h-section">Your cart</h1>
       <CartView />
     </div>
   );

@@ -26,6 +26,49 @@ const products: SeedProduct[] = [
   { slug: 'sample-sheesham-stool', name: 'SAMPLE Wooden Stool', cat: 'chairs', short: 'Sturdy solid wood stool.', dims: '16 x 16 x 18 in', variants: [{ sku: 'SMP-STL-1', label: 'Single', mrp: 2500, price: 1800, stock: 20, ship: 300 }, { sku: 'SMP-STL-2', label: 'Set of 2', pack: 2, mrp: 4800, price: 3300, stock: 12, ship: 500 }] },
 ];
 
+// SAMPLE specifications, lead times and option values (README Sprint 6a). Applied only to untouched sample
+// products (no images yet), so anything edited in admin is never overwritten. Pictures are illustrative renders.
+const SAMPLE_DETAILS = [
+  { slug: 'sample-sheesham-king-bed', model: 'bed', room: 'Bedroom', dims: [208, 183, 97], extra: { mattressSize: 'King 72 x 78 in (mattress not included)', isBestseller: true }, sizes: { 'SMP-BED-K': 'King', 'SMP-BED-Q': 'Queen' }, showcase: 0 },
+  { slug: 'sample-sheesham-three-seater-sofa', model: 'sofa', room: 'Living', dims: [183, 76, 86], extra: { seats: 3, isBestseller: true, secondaryMaterial: 'Foam cushions with fabric covers' }, sizes: {}, showcase: 1 },
+  { slug: 'sample-sheesham-dining-set-6', model: 'dining', room: 'Dining', dims: [183, 91, 76], extra: { seats: 6, isBestseller: true, fulfilmentType: 'MADE_TO_ORDER', productionDaysMin: 15, productionDaysMax: 20 }, sizes: {}, showcase: 2 },
+  { slug: 'sample-sheesham-wardrobe', model: 'wardrobe', room: 'Bedroom', dims: [183, 56, 198], extra: { storageType: 'Hanging space and drawers', fulfilmentType: 'MADE_TO_ORDER', productionDaysMin: 20, productionDaysMax: 25 }, sizes: {}, showcase: 3 },
+  { slug: 'sample-sheesham-coffee-table', model: 'coffee-table', room: 'Living', dims: [107, 61, 46], extra: { isBestseller: true, storageType: 'Open shelf' }, sizes: {}, showcase: 4 },
+  { slug: 'sample-sheesham-stool', model: 'stool', room: 'Living', dims: [41, 41, 46], extra: {}, sizes: {}, showcase: null },
+] as const;
+
+async function enrichSamples() {
+  const showcaseEmpty = (await prisma.showcaseItem.count()) === 0;
+  for (const d of SAMPLE_DETAILS) {
+    const p = await prisma.product.findUnique({ where: { slug: d.slug }, include: { variants: true } });
+    if (!p) continue;
+    if (p.images.length === 0) {
+      await prisma.product.update({
+        where: { id: p.id },
+        data: { images: [`/renders/${d.model}.webp`], room: d.room, lengthCm: d.dims[0], widthCm: d.dims[1], heightCm: d.dims[2], collection: 'SAMPLE Heritage', ...d.extra },
+      });
+      for (const v of p.variants) {
+        const size = (d.sizes as Record<string, string>)[v.sku];
+        if (size) await prisma.variant.update({ where: { id: v.id }, data: { size } });
+      }
+      if (d.slug === 'sample-sheesham-three-seater-sofa') {
+        const base = p.variants.find((v) => v.sku === 'SMP-SOFA-3');
+        if (base) {
+          await prisma.variant.update({ where: { id: base.id }, data: { finish: 'Natural', finishColor: '#9a6335' } });
+          await prisma.variant.upsert({
+            where: { sku: 'SMP-SOFA-3W' },
+            update: {},
+            create: { productId: p.id, sku: 'SMP-SOFA-3W', label: 'Three seater, walnut finish', finish: 'Walnut', finishColor: '#5b3720', mrpPaise: base.mrpPaise + 150_000, pricePaise: base.pricePaise + 150_000, stock: 3, shippingPaise: base.shippingPaise },
+          });
+        }
+      }
+    }
+    if (showcaseEmpty && d.showcase !== null) {
+      await prisma.showcaseItem.upsert({ where: { productId: p.id }, update: {}, create: { productId: p.id, model: d.model, media: 'MODEL', sortOrder: d.showcase } });
+    }
+  }
+}
+
 const SAMPLE_POSTS = [
   {
     slug: 'sample-how-to-choose-a-bed-size',
@@ -79,11 +122,13 @@ async function main() {
     });
   }
 
+  await enrichSamples();
+
   // SAMPLE coupon so the coupon flow can be tried at checkout. Deactivate or delete it in /admin/coupons before launch.
   await prisma.coupon.upsert({
     where: { code: 'SAMPLE10' },
     update: {},
-    create: { code: 'SAMPLE10', description: 'SAMPLE: 10% off up to ₹2,000 on orders above ₹5,000. Remove before launch.', kind: 'PERCENT', value: 10, minOrderPaise: 500_000, maxDiscountPaise: 200_000 },
+    create: { code: 'SAMPLE10', description: 'SAMPLE: 10% off up to ₹2,000 on orders above ₹5,000. Remove before launch.', kind: 'PERCENT', value: 10, minOrderPaise: 500_000, maxDiscountPaise: 200_000, isPublic: true },
   });
 
   // SAMPLE buying guides (README §3.1 blog). Rewrite or unpublish them in /admin/blog before launch.

@@ -96,7 +96,7 @@ export default function OtpLogin({ next }: { next: string }) {
           <button type="button" className="w-full text-sm text-brand-dark underline disabled:no-underline disabled:opacity-50" disabled={wait > 0 || busy} onClick={() => send()}>{wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}</button>
         </form>
       )}
-      <p className="mt-6 text-xs text-ink/60">By continuing you agree to our <a href="/terms" className="underline">terms</a> and <a href="/privacy-policy" className="underline">privacy policy</a>. Guest checkout is always available.</p>
+      <p className="mt-6 text-xs text-ink/70">By continuing you agree to our <a href="/terms" className="underline">terms</a> and <a href="/privacy-policy" className="underline">privacy policy</a>. Guest checkout is always available.</p>
     </div>
   );
 }

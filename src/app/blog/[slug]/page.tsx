@@ -34,9 +34,9 @@ export default async function Post({ params }: { params: P }) {
     <article className="container-x max-w-3xl py-12">
       <JsonLd data={articleJsonLd({ title: p.title, slug: p.slug, description: p.excerpt || p.title, image: p.coverImage, published, modified: p.updatedAt })} />
       <JsonLd data={breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'Guides', path: '/blog' }, { name: p.title, path: `/blog/${p.slug}` }])} />
-      <nav aria-label="Breadcrumb" className="text-sm text-ink/60"><Link href="/" className="hover:text-brand-dark">Home</Link> / <Link href="/blog" className="hover:text-brand-dark">Guides</Link></nav>
+      <nav aria-label="Breadcrumb" className="text-sm text-ink/70"><Link href="/" className="hover:text-brand-dark">Home</Link> / <Link href="/blog" className="hover:text-brand-dark">Guides</Link></nav>
       <h1 className="h-display mt-3 text-4xl md:text-5xl">{p.title}</h1>
-      <p className="mt-3 text-sm text-ink/60">{published.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })} · {readingMinutes(p.body)} min read</p>
+      <p className="mt-3 text-sm text-ink/70">{published.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })} · {readingMinutes(p.body)} min read</p>
       {p.coverImage && <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-2xl bg-bone"><Image src={p.coverImage} alt="" fill sizes="(min-width:768px) 768px, 100vw" className="object-cover" priority unoptimized={p.coverImage.endsWith('.svg')} /></div>}
       <div className="mt-8 space-y-4 text-[17px] leading-relaxed text-ink/85">
         {parseBlocks(p.body).map((b, i) =>

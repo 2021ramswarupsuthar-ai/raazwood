@@ -13,6 +13,11 @@ import { toPaise } from '@/lib/money';
 import { slugify } from '@/lib/seo';
 import { STATES } from '@/config/states';
 import { cleanHeroLink, normalizeHero } from '@/lib/hero';
+import { MAX_SHOWCASE, isModelKey } from '@/lib/showcase';
+import { nextTicketStatuses, normalizeStoreInfo, type TicketStatus } from '@/lib/support';
+import { saveStoreInfo } from '@/server/store-info';
+import { IMAGE_TYPES } from '@/lib/product';
+import { notifyClaim } from '@/server/notify';
 import { saveHeroSettings } from '@/server/hero';
 
 const bounce = (path: string, msg: string): never => redirect(`${path}${path.includes('?') ? '&' : '?'}error=${encodeURIComponent(msg)}`);
@@ -62,6 +67,7 @@ export async function saveCouponAction(id: string | null, fd: FormData) {
     minOrderRupees: str(fd, 'minOrderRupees') || 0, maxDiscountRupees: opt(fd, 'maxDiscountRupees'), startsAt: opt(fd, 'startsAt'), endsAt: opt(fd, 'endsAt'),
     usageLimit: opt(fd, 'usageLimit'), isActive: fd.get('isActive') === 'on',
   });
+  const isPublic = fd.get('isPublic') === 'on';
   if (!parsed.success) bounce(back, `${parsed.error.issues[0].path.join('.')}: ${parsed.error.issues[0].message}`);
   const d = parsed.data!;
   if (d.kind === 'PERCENT' && (d.value < 1 || d.value > 90 || !Number.isInteger(d.value))) bounce(back, 'Percent coupons must be a whole number from 1 to 90.');
@@ -70,7 +76,7 @@ export async function saveCouponAction(id: string | null, fd: FormData) {
     value: d.kind === 'PERCENT' ? d.value : toPaise(d.value),
     minOrderPaise: toPaise(d.minOrderRupees),
     maxDiscountPaise: d.kind === 'PERCENT' && d.maxDiscountRupees ? toPaise(d.maxDiscountRupees) : null,
-    startsAt: toDate(d.startsAt), endsAt: toEndOfDay(d.endsAt), usageLimit: d.usageLimit ?? null, isActive: d.isActive,
+    startsAt: toDate(d.startsAt), endsAt: toEndOfDay(d.endsAt), usageLimit: d.usageLimit ?? null, isActive: d.isActive, isPublic,
   };
   if (data.startsAt && data.endsAt && data.endsAt < data.startsAt) bounce(back, 'End date is before the start date.');
   try {
@@ -187,11 +193,33 @@ export async function rejectUtrAction(orderId: string) {
 
 export async function saveHeroSettingsAction(fd: FormData) {
   const admin = await requireAdmin();
-  const raw = { mode: str(fd, 'mode'), headline: str(fd, 'headline'), subline: str(fd, 'subline'), ctaLabel: str(fd, 'ctaLabel'), ctaHref: str(fd, 'ctaHref') };
+  const raw = { mode: str(fd, 'mode'), headline: str(fd, 'headline'), subline: str(fd, 'subline'), ctaLabel: str(fd, 'ctaLabel'), ctaHref: str(fd, 'ctaHref'), speedSec: str(fd, 'speedSec') };
   if (raw.ctaHref && cleanHeroLink(raw.ctaHref) === null) bounce('/admin/hero', 'The button link must start with / (a page on this site) or https://.');
   const settings = normalizeHero(raw);
   await saveHeroSettings(settings);
   await audit(admin.email, 'hero.settings', 'SiteSetting', 'hero', { mode: settings.mode });
+  revalidatePath('/');
+  redirect('/admin/hero?saved=1');
+}
+
+/** The showcase is edited as a whole: up to 5 rows, in the order given. */
+export async function saveShowcaseAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const rows: { productId: string; media: 'MODEL' | 'PHOTO'; model: string }[] = [];
+  for (let n = 0; n < MAX_SHOWCASE; n++) {
+    const productId = str(fd, `product_${n}`);
+    if (!productId) continue;
+    if (rows.some((r) => r.productId === productId)) bounce('/admin/hero', 'Choose each product only once.');
+    const model = str(fd, `model_${n}`);
+    rows.push({ productId, media: str(fd, `media_${n}`) === 'PHOTO' ? 'PHOTO' : 'MODEL', model: isModelKey(model) ? model : 'bed' });
+  }
+  const found = await prisma.product.count({ where: { id: { in: rows.map((r) => r.productId) } } });
+  if (found !== rows.length) bounce('/admin/hero', 'One of the chosen products no longer exists.');
+  await prisma.$transaction([
+    prisma.showcaseItem.deleteMany({}),
+    ...rows.map((r, n) => prisma.showcaseItem.create({ data: { ...r, sortOrder: n } })),
+  ]);
+  await audit(admin.email, 'hero.showcase', 'SiteSetting', 'showcase', { products: rows.length });
   revalidatePath('/');
   redirect('/admin/hero?saved=1');
 }
@@ -236,4 +264,111 @@ export async function deleteSlideAction(id: string) {
   }
   revalidatePath('/');
   redirect('/admin/hero');
+}
+
+// ---------- Claims ----------
+
+export async function updateClaimAction(id: string, fd: FormData) {
+  const admin = await requireAdmin();
+  const back = `/admin/claims/${id}`;
+  const to = str(fd, 'status') as TicketStatus | '';
+  const note = str(fd, 'note').slice(0, 1000);
+  const notes = str(fd, 'adminNotes').slice(0, 3000);
+  const result = await prisma.$transaction(async (tx) => {
+    const t = await tx.supportTicket.findUnique({ where: { id }, select: { status: true, orderId: true } });
+    if (!t) return 'missing' as const;
+    if (!to) {
+      await tx.supportTicket.update({ where: { id }, data: { adminNotes: notes } });
+      return 'noted' as const;
+    }
+    if (!nextTicketStatuses(t.status).includes(to)) return 'bad' as const;
+    // only one of two admins clicking at once moves the claim
+    const r = await tx.supportTicket.updateMany({ where: { id, status: t.status }, data: { status: to, adminNotes: notes } });
+    if (r.count !== 1) return 'bad' as const;
+    await tx.ticketEvent.create({ data: { ticketId: id, status: to, note, actor: admin.email } });
+    // a refunded claim marks the order refunded too, when the order status allows it
+    if (to === 'REFUNDED') await tx.order.updateMany({ where: { id: t.orderId, status: { in: ['PAID', 'PROCESSING', 'DELIVERED'] } }, data: { status: 'REFUNDED' } });
+    return 'moved' as const;
+  });
+  if (result === 'bad' || result === 'missing') bounce(back, 'That status change is not allowed.');
+  await audit(admin.email, 'claim.update', 'SupportTicket', id, { to: to || null });
+  if (result === 'moved') await notifyClaim(id);
+  revalidatePath(back);
+  redirect(`${back}?saved=1`);
+}
+
+// ---------- Enquiries ----------
+
+export async function updateLeadAction(id: string, fd: FormData) {
+  const admin = await requireAdmin();
+  const status = str(fd, 'status');
+  if (!['NEW', 'CONTACTED', 'QUOTED', 'WON', 'LOST'].includes(status)) bounce(`/admin/leads/${id}`, 'Choose a status.');
+  await prisma.lead.update({ where: { id }, data: { status: status as 'NEW', notes: str(fd, 'notes').slice(0, 3000) } });
+  await audit(admin.email, 'lead.update', 'Lead', id, { status });
+  redirect(`/admin/leads/${id}?saved=1`);
+}
+
+/** DPDP: remove an enquiry and its photos when it is no longer needed. */
+export async function deleteLeadAction(id: string) {
+  const admin = await requireAdmin();
+  await prisma.lead.delete({ where: { id } });
+  await audit(admin.email, 'lead.delete', 'Lead', id);
+  redirect('/admin/leads');
+}
+
+// ---------- Store details and policy terms ----------
+
+export async function saveStoreInfoAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const info = normalizeStoreInfo(Object.fromEntries(fd.entries()));
+  for (const k of ['instagram', 'facebook', 'youtube', 'pinterest'] as const) {
+    if (str(fd, k) && !info[k]) bounce('/admin/store', `${k}: use a full https:// link.`);
+  }
+  await saveStoreInfo(info);
+  await audit(admin.email, 'store.update', 'SiteSetting', 'store');
+  revalidatePath('/', 'layout');
+  redirect('/admin/store?saved=1');
+}
+
+// ---------- Product gallery ----------
+
+export async function moveProductImageAction(productId: string, url: string, dir: 'up' | 'down') {
+  await requireAdmin();
+  const p = await prisma.product.findUnique({ where: { id: productId }, select: { images: true } });
+  if (p) {
+    const images = [...p.images];
+    const i = images.indexOf(url);
+    const j = dir === 'up' ? i - 1 : i + 1;
+    if (i >= 0 && j >= 0 && j < images.length) {
+      [images[i], images[j]] = [images[j], images[i]];
+      await prisma.product.update({ where: { id: productId }, data: { images } });
+    }
+  }
+  revalidatePath('/', 'layout');
+  redirect(`/admin/products/${productId}#images`);
+}
+
+export async function removeProductImageAction(productId: string, url: string) {
+  const admin = await requireAdmin();
+  const p = await prisma.product.findUnique({ where: { id: productId }, select: { images: true } });
+  if (p) {
+    await prisma.product.update({ where: { id: productId }, data: { images: p.images.filter((u) => u !== url) } });
+    await prisma.variant.updateMany({ where: { productId, imageUrl: url }, data: { imageUrl: null } });
+    const id = /^\/media\/([a-z0-9]+)$/.exec(url)?.[1];
+    // free the stored bytes once no product or banner uses the picture
+    if (id && !(await prisma.product.findFirst({ where: { images: { has: url } }, select: { id: true } }))) {
+      await prisma.siteImage.deleteMany({ where: { id, slides: { none: {} } } });
+    }
+    await audit(admin.email, 'product.image.remove', 'Product', productId);
+  }
+  revalidatePath('/', 'layout');
+  redirect(`/admin/products/${productId}#images`);
+}
+
+export async function saveImageAltAction(productId: string, imageId: string, fd: FormData) {
+  await requireAdmin();
+  const type = str(fd, 'imageType');
+  await prisma.siteImage.updateMany({ where: { id: imageId }, data: { alt: str(fd, 'alt').slice(0, 120), imageType: (IMAGE_TYPES as readonly string[]).includes(type) ? type : '' } });
+  revalidatePath('/', 'layout');
+  redirect(`/admin/products/${productId}#images`);
 }

@@ -1,6 +1,6 @@
 import { Field } from './AdminUi';
 
-type C = { code?: string; description?: string; kind?: 'PERCENT' | 'FLAT'; value?: number; minOrderPaise?: number; maxDiscountPaise?: number | null; startsAt?: Date | null; endsAt?: Date | null; usageLimit?: number | null; isActive?: boolean };
+type C = { code?: string; description?: string; kind?: 'PERCENT' | 'FLAT'; value?: number; minOrderPaise?: number; maxDiscountPaise?: number | null; startsAt?: Date | null; endsAt?: Date | null; usageLimit?: number | null; isActive?: boolean; isPublic?: boolean };
 
 // dates are shown and typed in IST
 const ist = (d?: Date | null) => (d ? new Date(d.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10) : undefined);
@@ -24,7 +24,8 @@ export default function CouponForm({ action, c = {}, submit }: { action: (fd: Fo
         <Field name="usageLimit" label="Total uses allowed (optional)" type="number" step="1" value={c.usageLimit} hint="Counted on paid orders" />
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="isActive" defaultChecked={c.isActive ?? true} /> Active</label>
-      <p className="text-xs text-ink/60">Discounts apply to goods only (not delivery). GST is recalculated on the discounted price and shown on the invoice.</p>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="isPublic" defaultChecked={c.isPublic ?? false} /> Public: show on the Offers page, home page and as “pay with code” on products</label>
+      <p className="text-xs text-ink/70">Discounts apply to goods only (not delivery). GST is recalculated on the discounted price and shown on the invoice.</p>
       <button className="btn btn-primary">{submit}</button>
     </form>
   );

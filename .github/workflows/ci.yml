@@ -23,6 +23,8 @@ jobs:
       CRON_SECRET: ci-cron-secret
       # manual UPI mode lets e2e place a real order without Razorpay
       UPI_VPA: ci-test@upi
+      # OTP codes are only returned by the development server, which the workflow tests use
+      E2E_DEV_SERVER: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

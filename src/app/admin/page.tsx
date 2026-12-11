@@ -45,10 +45,10 @@ export default async function Dashboard() {
   const ordersDelta = delta(cur._count, prev._count);
   const aov = cur._count ? Math.round(sales / cur._count) : 0;
 
-  const Delta = ({ v }: { v: number | null }) => v === null ? <span className="text-xs text-ink/40">no earlier data</span> : <span className={`text-xs font-semibold ${v >= 0 ? 'text-green-700' : 'text-rose-700'}`}>{v >= 0 ? '▲' : '▼'} {Math.abs(v)}% <span className="font-normal text-ink/50">vs previous 30 days</span></span>;
+  const Delta = ({ v }: { v: number | null }) => v === null ? <span className="text-xs text-ink/65">no earlier data</span> : <span className={`text-xs font-semibold ${v >= 0 ? 'text-green-700' : 'text-rose-700'}`}>{v >= 0 ? '▲' : '▼'} {Math.abs(v)}% <span className="font-normal text-ink/65">vs previous 30 days</span></span>;
   const Stat = ({ label, value, sub, icon }: { label: string; value: string; sub: React.ReactNode; icon: string }) => (
     <div className="rounded-2xl bg-white p-5 shadow-card ring-1 ring-line/70">
-      <div className="flex items-center justify-between"><p className="text-sm text-ink/60">{label}</p><span className="grid h-9 w-9 place-items-center rounded-lg bg-brand/15 text-brand-dark"><Icon name={icon} /></span></div>
+      <div className="flex items-center justify-between"><p className="text-sm text-ink/70">{label}</p><span className="grid h-9 w-9 place-items-center rounded-lg bg-brand/15 text-brand-dark"><Icon name={icon} /></span></div>
       <p className="mt-2 text-2xl font-semibold tracking-tight">{value}</p>
       <div className="mt-1 min-h-4">{sub}</div>
     </div>
@@ -65,7 +65,7 @@ export default async function Dashboard() {
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="font-display">Dashboard</h1><p className="mt-0.5 text-sm text-ink/60">Welcome back, {admin.email}. Figures are for the last 30 days.</p></div>
+        <div><h1 className="font-display">Dashboard</h1><p className="mt-0.5 text-sm text-ink/70">Welcome back, {admin.email}. Figures are for the last 30 days.</p></div>
         <div className="flex gap-2"><Link href="/admin/products/new" className="btn btn-primary">Add product</Link><Link href="/admin/orders" className="btn btn-ghost">All orders</Link></div>
       </div>
 
@@ -78,20 +78,20 @@ export default async function Dashboard() {
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Sales (incl. GST)" value={formatINR(sales)} sub={<Delta v={salesDelta} />} icon="pay" />
         <Stat label="Paid orders" value={String(cur._count)} sub={<Delta v={ordersDelta} />} icon="orders" />
-        <Stat label="Average order value" value={formatINR(aov)} sub={<span className="text-xs text-ink/50">per paid order</span>} icon="tag" />
+        <Stat label="Average order value" value={formatINR(aov)} sub={<span className="text-xs text-ink/65">per paid order</span>} icon="tag" />
         <Stat label="Awaiting payment" value={String(pending)} sub={<Link href="/admin/orders?status=PENDING_PAYMENT" className="text-xs text-brand-dark underline">View orders</Link>} icon="truck" />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_340px]">
         <section className="rounded-2xl bg-white p-5 shadow-card ring-1 ring-line/70" aria-labelledby="sales-h">
-          <div className="flex items-center justify-between"><h2 id="sales-h">Sales, last 14 days</h2><span className="text-sm text-ink/60">{formatINR(days.reduce((s, d) => s + d.paise, 0))}</span></div>
+          <div className="flex items-center justify-between"><h2 id="sales-h">Sales, last 14 days</h2><span className="text-sm text-ink/70">{formatINR(days.reduce((s, d) => s + d.paise, 0))}</span></div>
           <div className="mt-3"><SalesChart days={days} /></div>
         </section>
         <section className="rounded-2xl bg-white p-5 shadow-card ring-1 ring-line/70" aria-labelledby="top-h">
           <h2 id="top-h">Top products</h2>
-          {top.length === 0 ? <p className="mt-3 text-sm text-ink/60">No paid orders yet.</p> : (
+          {top.length === 0 ? <p className="mt-3 text-sm text-ink/70">No paid orders yet.</p> : (
             <ol className="mt-3 space-y-3">{top.map((t, i) => (
-              <li key={t.productName} className="flex items-center gap-3 text-sm"><span className="grid h-6 w-6 place-items-center rounded-full bg-bone text-xs font-semibold">{i + 1}</span><span className="min-w-0 flex-1 truncate">{t.productName}</span><span className="text-right"><span className="block font-semibold">{formatINR(t._sum.lineTotalPaise ?? 0)}</span><span className="block text-xs text-ink/50">{t._sum.qty} sold</span></span></li>
+              <li key={t.productName} className="flex items-center gap-3 text-sm"><span className="grid h-6 w-6 place-items-center rounded-full bg-bone text-xs font-semibold">{i + 1}</span><span className="min-w-0 flex-1 truncate">{t.productName}</span><span className="text-right"><span className="block font-semibold">{formatINR(t._sum.lineTotalPaise ?? 0)}</span><span className="block text-xs text-ink/65">{t._sum.qty} sold</span></span></li>
             ))}</ol>
           )}
         </section>
@@ -102,26 +102,26 @@ export default async function Dashboard() {
           <div className="flex items-center justify-between px-5 pt-5"><h2 id="rec-h">Recent orders</h2><Link href="/admin/orders" className="text-sm text-brand-dark underline">View all</Link></div>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[560px] text-left text-sm">
-              <thead className="text-xs uppercase text-ink/60"><tr><th className="px-5">Order</th><th>Customer</th><th>Status</th><th className="px-5 text-right">Total</th></tr></thead>
+              <thead className="text-xs uppercase text-ink/70"><tr><th className="px-5">Order</th><th>Customer</th><th>Status</th><th className="px-5 text-right">Total</th></tr></thead>
               <tbody className="divide-y divide-line">
                 {recent.map((o) => (
                   <tr key={o.id}>
-                    <td className="px-5 py-3"><Link href={`/admin/orders/${o.id}`} className="font-mono text-xs text-brand-dark underline">{o.publicId.slice(0, 10)}</Link><span className="block text-xs text-ink/50">{o.createdAt.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></td>
-                    <td>{o.customerName}<span className="block text-xs text-ink/50">{o.city}, {o.stateCode}</span></td>
+                    <td className="px-5 py-3"><Link href={`/admin/orders/${o.id}`} className="font-mono text-xs text-brand-dark underline">{o.publicId.slice(0, 10)}</Link><span className="block text-xs text-ink/65">{o.createdAt.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></td>
+                    <td>{o.customerName}<span className="block text-xs text-ink/65">{o.city}, {o.stateCode}</span></td>
                     <td><StatusBadge status={o.status} /></td>
                     <td className="px-5 text-right font-medium">{formatINR(o.totalPaise)}</td>
                   </tr>
                 ))}
-                {recent.length === 0 && <tr><td colSpan={4} className="px-5 py-8 text-center text-ink/60">No orders yet.</td></tr>}
+                {recent.length === 0 && <tr><td colSpan={4} className="px-5 py-8 text-center text-ink/70">No orders yet.</td></tr>}
               </tbody>
             </table>
           </div>
         </section>
         <section className="rounded-2xl bg-white p-5 shadow-card ring-1 ring-line/70" aria-labelledby="low-h">
           <h2 id="low-h">Low stock</h2>
-          {low.length === 0 ? <p className="mt-3 text-sm text-ink/60">Nothing low on stock.</p> : (
+          {low.length === 0 ? <p className="mt-3 text-sm text-ink/70">Nothing low on stock.</p> : (
             <ul className="mt-3 divide-y divide-line text-sm">{low.map((v) => (
-              <li key={v.id} className="flex items-center justify-between gap-3 py-2.5"><Link href={`/admin/products/${v.product.id}`} className="min-w-0 truncate hover:text-brand-dark">{v.product.name} <span className="text-ink/50">({v.label})</span></Link><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${v.stock === 0 ? 'bg-rose-50 text-rose-800' : 'bg-amber-50 text-amber-800'}`}>{v.stock === 0 ? 'Out' : `${v.stock} left`}</span></li>
+              <li key={v.id} className="flex items-center justify-between gap-3 py-2.5"><Link href={`/admin/products/${v.product.id}`} className="min-w-0 truncate hover:text-brand-dark">{v.product.name} <span className="text-ink/65">({v.label})</span></Link><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${v.stock === 0 ? 'bg-rose-50 text-rose-800' : 'bg-amber-50 text-amber-800'}`}>{v.stock === 0 ? 'Out' : `${v.stock} left`}</span></li>
             ))}</ul>
           )}
         </section>

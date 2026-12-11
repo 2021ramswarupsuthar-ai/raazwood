@@ -14,6 +14,10 @@ export const limiters = {
   review: createLimiter({ windowMs: 60 * 60_000, max: 10 }),
   wishlist: createLimiter({ windowMs: 60_000, max: 40 }),
   utr: createLimiter({ windowMs: 15 * 60_000, max: 10 }),
+  lead: createLimiter({ windowMs: 60 * 60_000, max: 6 }),
+  claim: createLimiter({ windowMs: 60 * 60_000, max: 8 }),
+  newsletter: createLimiter({ windowMs: 60 * 60_000, max: 10 }),
+  track: createLimiter({ windowMs: 15 * 60_000, max: 10 }),
 };
 
 export function clientIp(req: Request): string {

@@ -5,6 +5,7 @@ import { formatINR } from '@/lib/money';
 import { STATUS_LABEL, type Status } from '@/lib/order-status';
 import { abs } from '@/lib/seo';
 import { STORE } from '@/config/store';
+import { TICKET_STATUS_LABEL } from '@/lib/support';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -27,7 +28,8 @@ export async function notifyOrderStatus(orderId: string, status: Status): Promis
     const o = await prisma.order.findUnique({ where: { id: orderId }, include: { items: true } });
     if (!o) return;
     const ref = o.publicId.slice(0, 10);
-    const text = make(ref);
+    const eta = status === 'PAID' && o.estMinDays && o.estMaxDays ? ` Estimated delivery: ${o.estMinDays}-${o.estMaxDays} days (indicative).` : '';
+    const text = make(ref) + eta;
     const link = abs(`/order/${o.publicId}`);
     const jobs: Promise<unknown>[] = [
       sendFlowSms(o.phone, { name: o.customerName.split(' ')[0], order: ref, status: STATUS_LABEL[status] }, `${text} Track: ${link}`),
@@ -49,5 +51,38 @@ ${o.discountPaise ? `<tr><td>Coupon ${esc(o.couponCode ?? '')}</td><td align="ri
     await Promise.allSettled(jobs);
   } catch (e) {
     console.error('notifyOrderStatus failed', e);
+  }
+}
+
+/** Tell the shop owner about new enquiries and claims (email and/or WhatsApp-capable SMS, if configured). */
+export async function notifyOwner(subject: string, text: string): Promise<void> {
+  try {
+    const email = process.env.OWNER_NOTIFY_EMAIL;
+    const phone = process.env.OWNER_NOTIFY_PHONE?.replace(/\D/g, '').slice(-10);
+    const jobs: Promise<unknown>[] = [];
+    if (email) jobs.push(sendEmail(email, `${STORE.name}: ${subject}`, `<p>${esc(text)}</p>`, text));
+    if (phone) jobs.push(sendFlowSms(phone, { name: STORE.name, order: subject, status: text.slice(0, 80) }, `${subject}: ${text}`));
+    if (jobs.length === 0 && process.env.NODE_ENV !== 'production') console.info(`\n[dev owner notice] ${subject}\n${text}\n`);
+    await Promise.allSettled(jobs);
+  } catch (e) {
+    console.error('notifyOwner failed', e);
+  }
+}
+
+/** Claim status updates to the customer. Never throws. */
+export async function notifyClaim(ticketId: string): Promise<void> {
+  try {
+    const t = await prisma.supportTicket.findUnique({ where: { id: ticketId }, include: { order: true } });
+    if (!t) return;
+    const text = `Your Raazwood claim ${t.ref} is now: ${TICKET_STATUS_LABEL[t.status]}.`;
+    const link = abs(`/order/${t.order.publicId}`);
+    const jobs: Promise<unknown>[] = [
+      sendFlowSms(t.order.phone, { name: t.order.customerName.split(' ')[0], order: t.ref, status: TICKET_STATUS_LABEL[t.status] }, `${text} ${link}`),
+      sendWhatsAppTemplate(t.order.phone, [t.order.customerName.split(' ')[0], t.ref, TICKET_STATUS_LABEL[t.status], link], `${text}\n${link}`),
+    ];
+    if (t.order.email) jobs.push(sendEmail(t.order.email, `${STORE.name} claim ${t.ref}: ${TICKET_STATUS_LABEL[t.status]}`, `<p>${esc(text)}</p><p><a href="${link}">View your order</a></p>`, `${text}\n${link}`));
+    await Promise.allSettled(jobs);
+  } catch (e) {
+    console.error('notifyClaim failed', e);
   }
 }

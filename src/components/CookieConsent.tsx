@@ -41,11 +41,11 @@ export default function CookieConsent() {
 
   if (!show) return null;
   return (
-    <div role="dialog" aria-live="polite" aria-label="Cookie preferences" className="fixed inset-x-3 bottom-3 z-[90] mx-auto max-w-2xl rounded-2xl bg-walnut p-5 text-sm text-bone shadow-card sm:bottom-5">
-      <p>We use essential cookies to keep your cart and login working. With your permission we also use analytics cookies to understand how the site is used and improve it. See our <Link href="/privacy-policy" className="text-brand underline">privacy policy</Link>.</p>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <button type="button" onClick={() => decide('all')} className="btn btn-light !py-2">Accept all</button>
-        <button type="button" onClick={() => decide('essential')} className="btn !border !border-bone/40 !py-2 text-bone hover:bg-white/10">Essential only</button>
+    <div role="dialog" aria-live="polite" aria-label="Cookie preferences" className="fixed inset-x-3 bottom-3 z-[90] rounded-2xl bg-walnut p-4 text-[13px] leading-relaxed text-bone shadow-lift sm:left-auto sm:right-4 sm:w-[340px]">
+      <p>We use essential cookies to keep your cart and login working. With your permission we also use analytics cookies to understand how the site is used and improve it. See our <Link href="/privacy-policy" className="text-brand-light underline">privacy policy</Link>.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={() => decide('all')} className="btn btn-light !px-4">Accept all</button>
+        <button type="button" onClick={() => decide('essential')} className="btn border border-bone/40 !px-4 text-bone hover:bg-white/10">Essential only</button>
       </div>
     </div>
   );

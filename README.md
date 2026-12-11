@@ -2,9 +2,7 @@
 
 > **Code status (26 Nov 2026): MVP from Sprints 0-5 is built, with a redesigned storefront and admin, and runs end-to-end on a local PostgreSQL database.** Typecheck, lint, 70 unit tests, 52 e2e runs (26 tests x desktop/mobile) and `next build` pass. Not yet tried with real Razorpay / MSG91 / Resend / WhatsApp accounts. See [Implementation status](#implementation-status) and `docs/TESTING.md` before deploying.
 
-> **Planned redesign (28 Nov 2026):** the homepage header becomes a **hero with two modes, switchable in admin: (1) promotional banners and (2) a 3D product showcase** (4-5 products in a thumbnail strip at the bottom; the selected product rotates in 3D above and the products alternate automatically). The rest of the storefront moves to a modern, current design and tech approach instead of a classic template look. See [§3A.2](#3a2-hero-section-banner-mode-and-3d-product-showcase-mode) and [§3D](#3d-storefront-redesign-modern-professional-and-conversion-focused-planned). **Not built yet.**
-
-> **Planned additions (benchmark of 5 competitor furniture sites, 26 Nov 2026):** see [§3C](#3c-benchmark-additions-planned). **Not built yet.** Payment methods (cards / net banking / EMI) and an installation service or installation field are intentionally **not** part of this list.
+> **Sprint 6a built (28 Nov 2026), not yet released:** storefront redesign (one simple typeface, decorative serif only in the hero headline), hero with **3D showcase** and **banner** modes (the intro animation and table hero are removed), lead times, option selectors, new filters, specification table, product photo upload, damage / return / warranty claims, custom and bulk enquiries with an admin inbox, store/policy settings, offers page and newsletter. See [what is built](#sprint-6a-as-built). **Items of Sprint 7 and later in §3C / §3D are still not built.**
 
 ## Quick start (on your computer)
 
@@ -53,17 +51,17 @@ Razorpay (test mode first): put test keys in `.env.local`, then in Razorpay Dash
 | Delivery zones per state (deliver / don't, delivery days, extra charge) editable in admin; pincode to state is approximate, the customer-chosen state decides tax | Built. Default delivery days in `src/config/store.ts` are **placeholders** |
 | Stock reservation (30 min Razorpay / 24 h manual UPI), release of expired orders (lazy + daily cron) | Built, **needs DB integration test** |
 | Admin: login, dashboard, products + variants ("Set of 2" via pack qty) + archive/restore, categories, orders + status flow + search, customers, coupons, reviews, blog, delivery zones, payments reconciliation (daily), CSV export (orders, products, customers), audit log | Built |
-| Homepage hero controlled from Admin > Homepage hero: table animation (default), product photo animation (up to 6 photos) or promotional banners (clickable). Uploads are resized, cleaned and stored as WebP in two sizes (works on Vercel, no Cloudinary needed) | Built (old modes). **To be replaced by banner mode + 3D product showcase mode ([§3A.2](#3a2-hero-section-banner-mode-and-3d-product-showcase-mode)), planned, not built** |
+| Homepage hero (Admin > Homepage hero): **3D product showcase** (2-5 products, built-in 3D models or the product photo, thumbnails, autoplay with pause, drag to rotate, still image on weak devices / reduced motion) or **banners** (up to 6). Headline sits above the product, never over it | Built. 360 photo frames and GLB upload are not built |
 | Also sold on Amazon / Flipkart / Meesho: per product checkbox + link in admin, links shown as "Also available on" on the product page (links checked against each platform's own domains) | Built |
 | Content: blog / buying guides (Article JSON-LD), FAQ page (FAQPage JSON-LD), cookie consent (analytics only after consent) | Built. SAMPLE guides to replace |
 | SEO: metadata, canonical, sitemap (products, categories, guides, city pages), robots, JSON-LD (Product + ratings, Breadcrumb, FAQ, Article, Organization), South India city pages, noindex on private and filtered pages | Built |
-| Motion: intro logo animation (infinity into the two O's), scroll-driven table hero (top view to 3D front view), reveal animations, reduced-motion fallback | Built using pure CSS 3D + GSAP. The **logo intro (infinity) animation and the table hero are to be removed**; the table hero is replaced by the 3D product showcase (§3A.2). Real behaviour must be tried on a device |
+| Motion: showcase turntable, scroll reveals, slide-in mini cart, reduced-motion fallback. Intro animation, table hero and GSAP removed | Built. Framer Motion, View Transitions and Lenis are not used |
 | AI assistant v1: FAQ + product search + pincode answers (uses admin delivery zones), free Gemini tier + optional fallback provider, rule-based mode with no AI, PII redaction, rate/daily limits | Built (retrieval-then-answer, not a tool loop). **Needs real key test** |
 | Static/legal pages (shipping, returns, privacy, terms) | **DRAFT templates with [placeholders]: owner and legal review required** |
-| Tests: 70 unit tests (node:test), 26 Playwright e2e tests (desktop + mobile), CI workflow with migration drift check | Unit and e2e pass locally (26 Nov 2026). CI on GitHub **not yet run** |
-| Benchmark additions ([§3C](#3c-benchmark-additions-planned)): per-product lead time, variant selectors with price per option, more filters, spec table, product image upload, warranty + return/damage claims, custom/bulk enquiry + Leads, offers display, notify-me, collections, cross-sell, per-product FAQ, review photos, newsletter, catalogue PDF, expert callback / video call | **Planned (not built)** |
-| Storefront redesign ([§3D](#3d-storefront-redesign-modern-professional-and-conversion-focused-planned)): hero with banner mode + 3D product showcase mode, modern design system and tech upgrades, homepage structure, product card / product page / checkout polish, reach and tracking plan | **Planned (not built)** |
-| Not built yet (later sprints) | Cards / net banking / COD, Shiprocket, abandoned-cart reminders, assistant v2 (chat logs, order tracking in chat, KB editor), product image upload (paste image URLs for now; hero/banner upload is built; planned in §3C.1), marketplace stock/price sync, strict CSP, Turnstile bot check, shared (Redis) rate limiting, Sentry, Lighthouse CI, regional languages, admin 2FA |
+| Tests: 81 unit tests, Playwright e2e (shopping, workflows and access control, layout at 3 widths, axe accessibility, placeholder scan), CI | Unit, type check, lint and build pass (28 Nov 2026). E2e run on 28 Nov 2026: only the placeholder check fails, until a real public email is set (see docs/TESTING.md) |
+| §3C "before launch" items: lead time, option selectors with price and finish swatches, filters, spec table (cm and inches), product photo upload, warranty page, claims, merchant details, grievance page, custom / bulk enquiries, placeholder scan | Built. Owner must fill the policy terms (Admin > Store details) |
+| §3D before-launch items: design system, homepage structure, product card, product page, checkout polish | Built with **illustrative 3D renders** in place of photos |
+| Not built yet (later sprints) | Sprint 7 of §3C / §3D (per-product FAQ, cross-sell, collections pages, callback / video call, catalogue PDF, search upgrades, recently viewed, guest wishlist, notify-me, quick view, review photos, customer stories, PWA, Merchant Center feed, GA4 e-commerce events), showroom / self-pickup, cards / net banking / COD, Shiprocket, assistant v2, strict CSP, Turnstile on other forms, Redis rate limiting, Sentry, Lighthouse CI, regional languages, admin 2FA |
 
 Brand assets in `public/brand` were cut from the supplied PNG logos. A true vector (SVG) logo is still recommended.
 
@@ -73,6 +71,20 @@ Brand assets in `public/brand` were cut from the supplied PNG logos. A true vect
 
 > The sections below are the original project plan. Where the build differs from the plan, the section says so ("**As built:**").
 > Domain: `raazwood.<tld>` (to be purchased) · Hosting: Vercel
+
+---
+
+## Sprint 6a as built
+
+- **Pictures:** there are no real product photos yet, so sample products use stills rendered from our own 3D models (`node scripts/render-assets.mjs`). They are labelled "illustrative 3D render". Replace them from Admin > Products > Photos.
+- **Hero:** the user instruction "product big and centred, not overlapping text" takes priority over the stage-with-text layout in §3A.2: headline, then product, then name / price / actions, then thumbnails. In banner mode the heading and button sit under the picture.
+- **Typography:** one sans-serif everywhere; the serif is used only for the hero headline (this replaces the two-typeface rule in §3D.1).
+- **3D:** plain `three.js` (no React Three Fiber / drei), loaded after the page is idle.
+- **Home page:** each topic appears once: hero, trust strip, categories, best sellers, new launches, offers, the maker, reviews, custom / bulk enquiry, guides; newsletter and merchant details are in the footer.
+- **Variants:** selectors come from `size`, `finish` and `storage` on each variant (not separate option tables). Photos are reordered with arrows (not drag and drop).
+- **Claims:** need an OTP-verified phone that matches the order; photos are stored privately and served only to admins.
+- **New settings:** `OWNER_NOTIFY_EMAIL`, `OWNER_NOTIFY_PHONE`, `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (see `.env.example`).
+- **Database:** migrations `sprint6a` and `image_type` only add columns and tables.
 
 ---
 

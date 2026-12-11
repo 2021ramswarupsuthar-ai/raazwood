@@ -18,14 +18,14 @@ export default async function Coupons({ searchParams }: { searchParams: Promise<
       <Flash saved={saved} error={error} />
       <div className="mt-6 overflow-x-auto rounded-2xl bg-white ring-1 ring-line/70">
         <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="text-xs uppercase tracking-wide text-ink/60"><tr><th className="px-4 py-3">Code</th><th>Discount</th><th>Min order</th><th>Valid</th><th className="text-right">Used</th><th>Status</th><th className="px-4" /></tr></thead>
+          <thead className="text-xs uppercase tracking-wide text-ink/70"><tr><th className="px-4 py-3">Code</th><th>Discount</th><th>Min order</th><th>Valid</th><th className="text-right">Used</th><th>Status</th><th className="px-4" /></tr></thead>
           <tbody className="divide-y divide-line">
             {coupons.map((c) => {
               const live = evaluateCoupon(c, Number.MAX_SAFE_INTEGER, now);
               const statusText = live.ok ? 'Live' : live.reason.replace('This coupon ', '').replace(/\.$/, '');
               return (
                 <tr key={c.id}>
-                  <td className="px-4 py-3 font-mono font-semibold">{c.code}<span className="block font-sans text-xs font-normal text-ink/60">{c.description}</span></td>
+                  <td className="px-4 py-3 font-mono font-semibold">{c.code}<span className="block font-sans text-xs font-normal text-ink/70">{c.description}</span></td>
                   <td>{c.kind === 'PERCENT' ? `${c.value}%${c.maxDiscountPaise ? ` (max ${formatINR(c.maxDiscountPaise)})` : ''}` : formatINR(c.value)}</td>
                   <td>{c.minOrderPaise ? formatINR(c.minOrderPaise) : '—'}</td>
                   <td className="text-xs">{c.startsAt ? c.startsAt.toLocaleDateString('en-IN') : 'now'} → {c.endsAt ? c.endsAt.toLocaleDateString('en-IN') : 'no end'}</td>
@@ -35,7 +35,7 @@ export default async function Coupons({ searchParams }: { searchParams: Promise<
                 </tr>
               );
             })}
-            {coupons.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-ink/60">No coupons yet.</td></tr>}
+            {coupons.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-ink/70">No coupons yet.</td></tr>}
           </tbody>
         </table>
       </div>

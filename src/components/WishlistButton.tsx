@@ -31,7 +31,7 @@ export default function WishlistButton({ productId }: { productId: string }) {
       <button type="button" onClick={toggle} disabled={busy} aria-pressed={saved} aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'} className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-white text-brand-dark transition hover:border-brand-dark">
         <svg width="20" height="20" viewBox="0 0 24 24" fill={saved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 20s-7-4.4-9.2-9A5 5 0 0 1 12 6a5 5 0 0 1 9.2 5C19 15.6 12 20 12 20Z" /></svg>
       </button>
-      <span className="text-xs text-ink/60" role="status">{msg}</span>
+      <span className="text-xs text-ink/70" role="status">{msg}</span>
     </span>
   );
 }

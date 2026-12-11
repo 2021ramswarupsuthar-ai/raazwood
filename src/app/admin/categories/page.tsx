@@ -32,7 +32,7 @@ export default async function Categories({ searchParams }: { searchParams: Promi
           <li key={c.id} className="rounded-2xl bg-white p-5 ring-1 ring-line/70">
             <details>
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
-                <span><span className="font-semibold">{c.name}</span> <span className="text-sm text-ink/60">/c/{c.slug} · {c._count.products} products · order {c.sortOrder}</span></span>
+                <span><span className="font-semibold">{c.name}</span> <span className="text-sm text-ink/70">/c/{c.slug} · {c._count.products} products · order {c.sortOrder}</span></span>
                 <span className="text-sm text-brand-dark underline">Edit</span>
               </summary>
               <form action={saveCategoryAction.bind(null, c.id)} className="mt-4 space-y-4"><CategoryFields c={c} /><button className="btn btn-primary">Save category</button></form>

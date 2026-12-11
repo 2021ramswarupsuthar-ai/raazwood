@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   const { items, stateCode, couponCode } = parsed.data;
   const st = stateCode.toUpperCase();
   try {
-    const { totals, zone, coupon } = await quoteCart(items, st, { couponCode });
+    const { totals, zone, coupon, estimate, production } = await quoteCart(items, st, { couponCode });
     return NextResponse.json({
       serviceable: zone.serviceable,
       goodsTotalPaise: totals.goodsTotal,
@@ -26,8 +26,9 @@ export async function POST(req: Request) {
       cgstPaise: totals.tax.cgst,
       sgstPaise: totals.tax.sgst,
       igstPaise: totals.tax.igst,
-      minDays: zone.minDays,
-      maxDays: zone.maxDays,
+      minDays: estimate.min,
+      maxDays: estimate.max,
+      productionMaxDays: production.max,
     });
   } catch (e) {
     if (e instanceof OrderError) return jsonError(e.message, 409, { code: e.code, ...(e.missing ? { missing: e.missing } : {}) });

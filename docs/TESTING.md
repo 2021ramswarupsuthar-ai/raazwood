@@ -2,6 +2,23 @@
 
 Latest run: **26 Nov 2026**, Windows, Node 24, PostgreSQL 16 in Docker (`npm run db:up`), `npm run dev`.
 
+## Sprint 6a (28 Nov 2026)
+
+| Check | Result |
+|---|---|
+| Type check, lint, `next build` (36 pages) | **Pass** |
+| Unit tests (`npm test`), now including lead time, dimensions, option selection, coupon price, claim rules, store settings, placeholder scanner | **81 / 81 pass** |
+| Layout script at 375 px: sideways scroll on home; axe (serious / critical) on 8 key pages | **0 overflow, 0 violations** after fixes |
+| Playwright full run, 100 tests (portable or Docker PostgreSQL, dev server) | 72 passed, 13 failed, 15 skipped. After fixes the failed tests were rerun one group at a time: **12 now pass**; the placeholder test still fails on purpose until a real `NEXT_PUBLIC_EMAIL` is set |
+| Visual check (screenshots): home, shop, product, custom furniture, admin dashboard, products, hero, store details | Looked at; no sideways scroll or page errors |
+| `npm audit` | 2 remaining (postcss inside Next.js; needs Next 16) |
+
+Fixed during testing: WhatsApp button contrast, orphan category card on the home page, phone home page scrolled sideways (screen-reader labels escaping the swipe rows), muted grey text below 4.5:1 contrast, hero crossfade could stall, cookie banner covered the hero buttons. Fixed in security review: public coupon internal notes reached the browser; order lookup used a database prefix match on typed input.
+
+Run the full suite (dev server running, manual UPI mode): `E2E_BASE_URL=http://localhost:3000 ADMIN_SEED_EMAIL=... ADMIN_SEED_PASSWORD=... UPI_VPA=... npx playwright test`
+
+---
+
 ## 1. What was actually run (results)
 
 | Check | Result |

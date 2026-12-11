@@ -31,7 +31,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
     ...paidOrders.filter((o) => !o.payments.some((p) => p.status === 'captured')).map((o) => ({ order: o, text: 'Order is paid but has no captured payment record.' })),
     ...paidOrders.filter((o) => o.notes?.includes('LATE PAYMENT')).map((o) => ({ order: o, text: 'Late payment: stock could not be re-reserved. Fulfil manually or refund.' })),
   ];
-  const tile = (label: string, value: string) => <div className="rounded-2xl bg-white p-5 ring-1 ring-line/70"><p className="text-sm text-ink/60">{label}</p><p className="mt-1 font-display text-3xl font-semibold">{value}</p></div>;
+  const tile = (label: string, value: string) => <div className="rounded-2xl bg-white p-5 ring-1 ring-line/70"><p className="text-sm text-ink/70">{label}</p><p className="mt-1 font-display text-3xl font-semibold">{value}</p></div>;
 
   return (
     <div className="max-w-5xl">
@@ -53,7 +53,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
         {tile('Orders marked paid', `${paidOrders.length} · ${formatINR(paidSum)}`)}
         {tile('Difference', formatINR(capturedSum - paidSum))}
       </div>
-      <p className="mt-2 text-xs text-ink/60">Compare “Captured payments” with the Razorpay dashboard settlement report (or your bank statement for manual UPI) for the same day. A late webhook can put a payment on the day before or after its order.</p>
+      <p className="mt-2 text-xs text-ink/70">Compare “Captured payments” with the Razorpay dashboard settlement report (or your bank statement for manual UPI) for the same day. A late webhook can put a payment on the day before or after its order.</p>
 
       <h2 className="mt-8 font-display text-2xl font-semibold">Needs attention ({issues.length})</h2>
       {issues.length === 0 ? <p className="mt-2 text-sm text-green-800">No mismatches for this day.</p> : <ul className="mt-2 space-y-2 text-sm">{issues.map((i, n) => <li key={n} className="rounded-lg bg-red-50 p-3 text-red-900"><Link href={`/admin/orders/${i.order.id}`} className="font-mono underline">{i.order.publicId.slice(0, 10)}</Link>: {i.text}</li>)}</ul>}
@@ -61,10 +61,10 @@ export default async function Payments({ searchParams }: { searchParams: Promise
       <h2 className="mt-8 font-display text-2xl font-semibold">Payment events</h2>
       <div className="mt-3 overflow-x-auto rounded-2xl bg-white ring-1 ring-line/70">
         <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="text-xs uppercase tracking-wide text-ink/60"><tr><th className="px-4 py-3">Time</th><th>Provider</th><th>Payment ID</th><th>Status</th><th className="text-right">Amount</th><th className="px-4">Order</th></tr></thead>
+          <thead className="text-xs uppercase tracking-wide text-ink/70"><tr><th className="px-4 py-3">Time</th><th>Provider</th><th>Payment ID</th><th>Status</th><th className="text-right">Amount</th><th className="px-4">Order</th></tr></thead>
           <tbody className="divide-y divide-line">
             {payments.map((p) => (<tr key={p.id}><td className="px-4 py-2">{p.createdAt.toLocaleTimeString('en-IN')}</td><td>{p.provider}</td><td className="font-mono text-xs">{p.providerPaymentId}</td><td>{p.status}</td><td className="text-right">{formatINR(p.amountPaise)}</td><td className="px-4"><Link href={`/admin/orders/${p.order.id}`} className="text-brand-dark underline">{p.order.publicId.slice(0, 10)}</Link></td></tr>))}
-            {payments.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-ink/60">No payment events on this day.</td></tr>}
+            {payments.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-ink/70">No payment events on this day.</td></tr>}
           </tbody>
         </table>
       </div>

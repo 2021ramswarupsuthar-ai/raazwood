@@ -52,12 +52,10 @@ test.describe('SEO basics', () => {
 });
 
 test.describe('Shopping flow', () => {
-  test('intro can be skipped and hero text is in the DOM', async ({ page }) => {
+  test('hero shows one headline, a featured product and its actions', async ({ page }) => {
     await page.goto('/');
-    const skip = page.getByRole('button', { name: 'Skip' });
-    if (await skip.isVisible().catch(() => false)) await skip.click();
-    await expect(page.locator('#intro')).toBeHidden({ timeout: 5000 });
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/sheesham/i);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.getByRole('region', { name: 'Featured furniture' }).getByRole('link', { name: 'View product' })).toBeVisible();
   });
 
   test('add to cart, change quantity, see totals', async ({ page }) => {

@@ -3,6 +3,7 @@ import { prisma } from '@/server/db';
 import { ADMIN_COOKIE, verifyAdminToken } from '@/lib/auth-token';
 import { toCsv, type Cell } from '@/lib/csv';
 import { audit } from '@/server/audit';
+import { abs } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,6 +42,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ kind: string }>
     const customers = await prisma.customer.findMany({ include: { _count: { select: { orders: true } } }, orderBy: { createdAt: 'asc' } });
     header = ['joined', 'name', 'phone', 'email', 'orders', 'last_login'];
     rows = customers.map((c) => [c.createdAt, c.name, c.phone, c.email, c._count.orders, c.lastLoginAt]);
+  } else if (kind === 'subscribers') {
+    const subs = await prisma.subscriber.findMany({ where: { unsubscribedAt: null }, orderBy: { consentAt: 'asc' } });
+    header = ['email', 'consented_at', 'unsubscribe_link'];
+    rows = subs.map((s) => [s.email, s.consentAt, abs(`/unsubscribe?token=${s.token}`)]);
   } else {
     return new Response('Not found', { status: 404 });
   }

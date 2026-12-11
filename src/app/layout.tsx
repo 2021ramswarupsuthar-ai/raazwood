@@ -9,12 +9,14 @@ import CookieConsent from '@/components/CookieConsent';
 import ChromeGate from '@/components/ChromeGate';
 import AnnouncementBar from '@/components/AnnouncementBar';
 import FloatingWhatsApp from '@/components/FloatingWhatsApp';
+import MiniCart from '@/components/MiniCart';
 import { CartProvider } from '@/components/cart';
 import { SITE_URL, organizationJsonLd } from '@/lib/seo';
 import { STORE } from '@/config/store';
 
-const display = Cormorant_Garamond({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-display', display: 'swap' });
+// One simple sans for the whole site; the serif is loaded in a single weight for the hero headline only.
 const body = DM_Sans({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
+const hero = Cormorant_Garamond({ subsets: ['latin'], weight: ['600'], variable: '--font-hero', display: 'swap' });
 
 export const revalidate = 3600;
 
@@ -30,17 +32,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: '#1E1611', width: 'device-width', initialScale: 1 };
 
-// Runs before paint: hides the first-visit intro for returning visitors (no flash).
-const introGuard = `try{if(sessionStorage.getItem('rw_intro_seen')==='1')document.documentElement.dataset.intro='skip'}catch(e){}`;
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // introGuard sets data-intro on <html> before React hydrates; only this element's attributes are exempt.
-    <html lang="en-IN" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
+    <html lang="en-IN" className={`${body.variable} ${hero.variable}`}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: introGuard }} />
         <noscript>
-          <style>{`.reveal{opacity:1!important;transform:none!important}#intro{display:none!important}`}</style>
+          <style>{`.reveal{opacity:1!important;transform:none!important}`}</style>
         </noscript>
       </head>
       <body className="font-sans">
@@ -49,7 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <ChromeGate
             top={<><AnnouncementBar /><Header /></>}
             bottom={<Footer />}
-            floating={<><AssistantLoader /><FloatingWhatsApp /><CookieConsent /></>}
+            floating={<><AssistantLoader /><FloatingWhatsApp /><CookieConsent /><MiniCart /></>}
           >
             {children}
           </ChromeGate>
